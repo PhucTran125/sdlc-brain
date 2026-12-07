@@ -77,6 +77,8 @@ flowchart LR
     repair[vòng sửa ≤ 3]
   end
   githost[githost: GitLab, GitHub]
+  services[services: ingest, process, submissions, mr]
+  evalset[evalset: bộ lỗi cài sẵn, kb eval, kb qualify]
   store[store: RawStore]
   db[db + hàng đợi]
   api[api]
@@ -91,8 +93,12 @@ flowchart LR
   pipeline --> extract
   pipeline --> guard
   pipeline --> githost
-  worker --> pipeline
+  services --> pipeline
+  services --> githost
+  evalset --> guard
+  worker --> services
   worker --> db
+  api --> services
   api --> db
   api --> store
 ```
