@@ -4,6 +4,8 @@ cd "$(dirname "$0")/../../backend"
 export KB_DATABASE_URL="${E2E_DATABASE_URL:-postgresql+psycopg://sdlc:sdlc@localhost:5432/sdlc_e2e}"
 export KB_DEMO_REPLAY="../samples/synthetic/replay.json"
 export KB_GUARD_CONFIG="../config/guard.yaml"
+export KB_LLM_CONFIG="../config/llm.yaml"
+export KB_SECRET_KEY="e2e-secret-key-e2e-secret-key-1234"
 export KB_RAW_STORE_DIR="$(mktemp -d)"
 export KB_LOG_LEVEL=WARNING
 uv run alembic downgrade base

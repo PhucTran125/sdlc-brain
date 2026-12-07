@@ -1,8 +1,12 @@
 "use client";
 
+import { GitBranch } from "lucide-react";
 import { useState } from "react";
-import { Alert } from "./Badge";
 import { api, problemText } from "@/lib/api";
+import { Button } from "./ui/Button";
+import { Card, CardHead } from "./ui/Card";
+import { Alert, Notice } from "./ui/Feedback";
+import { Field, Input, Select } from "./ui/Field";
 
 export function GitSettings({ projectId }: { projectId: number }) {
   const [host, setHost] = useState<"none" | "gitlab" | "github">("github");
@@ -23,26 +27,27 @@ export function GitSettings({ projectId }: { projectId: number }) {
   }
 
   return (
-    <section aria-labelledby="git-tieu-de" className="card">
-      <h2 id="git-tieu-de">Kho tri thức trên Git</h2>
+    <Card aria-labelledby="git-tieu-de">
+      <CardHead id="git-tieu-de" title="Kho tri thức trên Git" hint="Nơi mở MR/PR sau khi guard đạt." />
       <Alert message={error} />
-      <form className="row" onSubmit={save}>
-        <div>
-          <label htmlFor="git-host">Git host</label>
-          <select id="git-host" value={host} onChange={(e) => setHost(e.target.value as typeof host)}>
+      <form className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end" onSubmit={save}>
+        <Field id="git-host" label="Git host">
+          <Select id="git-host" value={host} onChange={(e) => setHost(e.target.value as typeof host)}>
             <option value="none">Chưa cấu hình</option>
-            <option value="gitlab">GitLab</option>
             <option value="github">GitHub</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="git-project">Dự án (ví dụ nhom/kb-tri-thuc)</label>
-          <input id="git-project" type="text" disabled={host === "none"} value={project} onChange={(e) => setProject(e.target.value)} />
-        </div>
-        <button type="submit">Lưu</button>
+            <option value="gitlab">GitLab</option>
+          </Select>
+        </Field>
+        <Field id="git-project" label="Kho (ví dụ nhom/kb-tri-thuc)">
+          <Input id="git-project" disabled={host === "none"} value={project} onChange={(e) => setProject(e.target.value)} />
+        </Field>
+        <Button type="submit">
+          <GitBranch aria-hidden className="size-4" />
+          Lưu
+        </Button>
       </form>
-      {saved ? <p role="status">Đã lưu cấu hình Git.</p> : null}
-      <p className="muted">Token truy cập đặt qua biến môi trường của máy chủ, không nhập ở đây.</p>
-    </section>
+      {saved ? <Notice kind="ok" live>Đã lưu cấu hình Git.</Notice> : null}
+      <p className="mt-3 text-xs text-muted">Token truy cập đặt qua biến môi trường của máy chủ (KB_GIT_TOKEN), không nhập ở đây.</p>
+    </Card>
   );
 }

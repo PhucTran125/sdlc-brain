@@ -142,7 +142,16 @@ def test_roles_and_delete_rules(env):
 
 
 def test_only_admins_can_change_in_oauth_mode(engine, db, tmp_path):
-    settings = make_settings(tmp_path, auth_mode="oauth", session_key="k" * 32, admins=["boss"])
+    settings = make_settings(
+        tmp_path,
+        auth_mode="oauth",
+        session_key="k" * 32,
+        admins=["boss"],
+        allowed_users=["staff"],
+        oauth_client_id="cid",
+        oauth_client_secret="secret",
+        public_url="https://kb.example.com",
+    )
     client = TestClient(create_app(settings, engine=engine, providers=scripted()))
     client.cookies.set(COOKIE, sign("staff", "k" * 32))
     assert client.post("/api/llm/import").status_code == 403

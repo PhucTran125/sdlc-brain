@@ -19,6 +19,7 @@ from ..services.mr import HostFactory, MergeRequestError, sync_review
 from ..services.submissions import SubmissionError, retry_submission, submit_answers
 from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, submission_or_404
 from .problems import Problem
+from .ratelimit import WriteLimit
 from .schemas import (
     AnswersIn,
     CompareOut,
@@ -32,7 +33,7 @@ from .schemas import (
     SubmissionOut,
 )
 
-router = APIRouter(prefix="/api/submissions", dependencies=[GuardDep])
+router = APIRouter(prefix="/api/submissions", dependencies=[GuardDep, WriteLimit])
 TERMINAL = {"passed", "warned", "needs_ba", "escalated", "error", "mr_opened", "merged"}
 
 

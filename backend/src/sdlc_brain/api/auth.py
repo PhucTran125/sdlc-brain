@@ -47,6 +47,10 @@ def current_user(request: Request) -> str:
     return user
 
 
+def is_admin(settings: Settings, user: str) -> bool:
+    return settings.auth_mode == "dev" or user in settings.admins
+
+
 def _host(url: str) -> str:
     return urlsplit(url).netloc.lower()
 

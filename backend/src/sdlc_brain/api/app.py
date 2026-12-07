@@ -7,6 +7,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 
+import httpx
 from fastapi import FastAPI, Request, Response
 from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
@@ -20,7 +21,8 @@ from ..services.qualify import Builder
 from ..settings import Settings, get_settings
 from ..store import LocalRawStore, RawStore
 from ..telemetry import configure_tracing
-from . import health, problems, routes_llm, routes_projects, routes_submissions
+from . import health, problems, routes_auth, routes_llm, routes_projects, routes_submissions
+from .ratelimit import Limiter
 
 log = logging.getLogger("sdlc_brain.api")
 
@@ -34,8 +36,12 @@ def create_app(
     hosts: HostFactory | None = None,
     sse_interval: float = 1.0,
     build: Builder = build_provider,
+    oauth_transport: httpx.BaseTransport | None = None,
+    limiter: Limiter | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    if issues := settings.problems():
+        raise RuntimeError("Cấu hình chưa an toàn để chạy: " + "; ".join(issues))
     configure_logging(settings.log_level)
     configure_tracing(settings.otlp_endpoint)
     app = FastAPI(title="SDLC Brain API", version="0.1.0", responses=problems.declared_errors())
@@ -45,6 +51,8 @@ def create_app(
     app.state.store = store or LocalRawStore(settings.raw_store_dir)
     app.state.providers = providers
     app.state.build_provider = build
+    app.state.oauth_transport = oauth_transport
+    app.state.limiter = limiter or Limiter()
     app.state.sse_interval = sse_interval
     app.state.hosts = hosts or default_hosts(settings)
     if providers is None:
@@ -75,6 +83,7 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(routes_projects.router)
+    app.include_router(routes_auth.router)
     app.include_router(routes_llm.router)
     app.include_router(routes_submissions.router)
     return app

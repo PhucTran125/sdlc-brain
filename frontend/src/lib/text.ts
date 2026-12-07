@@ -54,3 +54,7 @@ export function itemsCiting(items: { kb_id: string; sources: { segment_id: strin
 export function money(value: number): string {
   return `${value.toFixed(4)} USD`;
 }
+
+export function dateText(iso: string): string {
+  return new Date(iso).toLocaleString("vi-VN", { dateStyle: "medium", timeStyle: "short" });
+}

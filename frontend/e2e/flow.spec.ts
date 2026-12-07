@@ -30,12 +30,12 @@ test("BA đẩy tài liệu, xem đối chiếu và báo cáo guard", async ({ p
   await expect(page.getByText("Đạt, có cảnh báo").first()).toBeVisible({ timeout: 45_000 });
 
   await expect(page.getByRole("heading", { name: "Bản chuẩn hóa" })).toBeVisible();
-  const segment = page.locator("button.seg").first();
+  const segment = page.locator("[data-seg]").first();
   await segment.click();
   await expect(segment).toHaveAttribute("aria-pressed", "true");
-  await page.locator(".item h3 button").first().click();
-  await expect(page.locator(".item.on")).toHaveCount(1);
-  await expect(page.locator("button.seg.on").first()).toBeVisible();
+  await page.locator("[data-item-pick]").first().click();
+  await expect(page.locator("[data-item][data-on]")).toHaveCount(1);
+  await expect(page.locator("[data-seg][data-on]").first()).toBeVisible();
   await expectAccessible(page, "đối chiếu hai bên");
 
   await page.getByRole("tab", { name: "Báo cáo guard" }).click();
@@ -53,5 +53,30 @@ test("file sai định dạng bị từ chối rõ ràng", async ({ page }) => {
   await page.getByRole("button", { name: "Tạo dự án" }).click();
   await page.getByRole("link", { name: "Dự án lỗi" }).first().click();
   await page.setInputFiles("#chon-file", { name: "virus.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ\u0000\u0001") });
-  await expect(page.locator("p.alert")).toContainText(/không|hỗ trợ|nhị phân/i);
+  await expect(page.getByRole("region", { name: "Thêm tài liệu" }).getByRole("alert")).toContainText(/không|hỗ trợ|nhị phân/i);
+});
+
+test("cài đặt AI: nhập cấu hình, thêm profile, giao diện tối vẫn đạt trợ năng", async ({ page }) => {
+  await page.goto("/settings/llm");
+  await expect(page.getByRole("heading", { name: "Cài đặt AI" })).toBeVisible();
+  await expect(page.getByText("chế độ demo")).toBeVisible();
+  await page.getByRole("button", { name: "Nhập vào ứng dụng để chỉnh sửa" }).click();
+  await expect(page.getByRole("heading", { name: /Profile \(/ })).toBeVisible();
+  await expectAccessible(page, "cài đặt AI");
+
+  await page.getByRole("button", { name: "Thêm profile" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Bắt đầu từ mẫu").selectOption("ollama");
+  await dialog.getByLabel("Tên profile").fill("ollama-may-toi");
+  await expectAccessible(page, "hộp thoại thêm profile");
+  await dialog.getByRole("button", { name: "Thêm profile" }).click();
+  await expect(page.getByRole("region", { name: "Profile ollama-may-toi" })).toBeVisible();
+  await expect(page.getByText("Chạy local").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.waitForTimeout(400);
+  await expectAccessible(page, "cài đặt AI (tối)");
+  await page.goto("/");
+  await expectAccessible(page, "trang dự án (tối)");
 });

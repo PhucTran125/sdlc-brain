@@ -6,18 +6,21 @@ Tiêu chí tham chiếu: OWASP ASVS 5.0 mức L1 và OWASP Top 10 cho ứng dụ
 
 | Nhóm | Biện pháp | Kiểm bằng |
 |---|---|---|
-| Xác thực, phiên | Cookie phiên ký HMAC-SHA256, hết hạn 8 giờ, so sánh hằng thời gian; chế độ `dev` chỉ để thử | `test_api.py` (cookie sai/hết hạn/bị sửa) |
+| Xác thực, phiên | GitHub OAuth với `state` chống CSRF; cookie phiên ký HMAC-SHA256, `HttpOnly`, `SameSite=Lax`, `Secure`, hết hạn 8 giờ; danh sách người được phép, thiếu cấu hình thì không khởi động; chế độ `dev` chỉ để thử | `test_auth_prod.py`, `test_api.py` |
+| Khóa API trong DB | Mã hóa Fernet (khóa dẫn xuất HKDF từ `KB_SECRET_KEY`); chỉ ghi, không trả về, không vào log hay audit; lỗi kiểm tra kết nối che khóa | `test_llm_settings.py` |
+| Phân quyền | Chỉ admin (`KB_ADMINS`) đổi cấu hình AI, chạy kiểm tra kết nối và thẩm định | `test_only_admins_can_change_in_oauth_mode` |
+| Giới hạn tần suất | Cửa sổ trượt theo IP: ghi, kiểm tra kết nối, thẩm định, đăng nhập; trả 429 kèm `Retry-After` | `test_rate_limit_*` |
 | CSRF | Thao tác ghi kiểm `Origin` khớp `Host`/`X-Forwarded-Host` hoặc `KB_ALLOWED_ORIGINS` | `test_origin_check_blocks_cross_site_writes` |
 | Kiểm tra đầu vào | Pydantic cho mọi body; upload kiểm kích thước, tên, **loại thật theo magic bytes**, đuôi khớp nội dung, UTF-8 | `test_ingest.py`, `test_api.py` |
 | Upload | Zip bomb (số mục, tỉ lệ nén, dung lượng giải nén), path traversal, zip lạ; lưu theo sha256, không dùng tên người dùng làm đường dẫn | `test_ingest.py` |
 | Xử lý lỗi | Lỗi RFC 9457, không lộ stack trace; lỗi 500 chỉ ghi vào log | `test_error_responses_match_the_spec` |
 | Log | JSON, **không ghi nội dung tài liệu, trích dẫn, khóa**; che khóa `sk-`, `Bearer`, `glpat-` | `test_logging_worker.py` |
 | Bí mật | Khóa API và token Git chỉ từ biến môi trường; token không xuất hiện trong thông báo lỗi Git host | `test_http_error_does_not_leak_token` |
-| Header | `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` (web) | `next.config.ts`, middleware API |
+| Header | `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, CSP chặt (bản production của web) | `next.config.ts`, middleware API, e2e chạy trên bản build |
 | Phụ thuộc | pip-audit, npm audit, Bandit mỗi lần CI; Semgrep và gitleaks trong CI | `make security`, `.github/workflows/ci.yml` |
 | Toàn vẹn | Nội dung ghi lên Git được so `content_sha` với bản guard đã kiểm; chỉ ghi dưới `kb/` | `test_githost.py` |
 
-Chưa làm: HTTPS/cookie `Secure` (do reverse proxy khi triển khai), giới hạn tần suất, OAuth GitLab thật, phân quyền theo dự án (mọi người dùng đã đăng nhập thấy mọi dự án).
+Chưa làm: HTTPS (do reverse proxy, mẫu Caddy), đăng nhập GitLab, thu hồi từng phiên, phân quyền theo dự án (mọi người dùng được phép thấy mọi dự án), CSP không dùng `unsafe-inline` (Next.js cần nonce), quét virus cho file tải lên, luồng OAuth chưa thử với GitHub thật (mới test bằng server giả).
 
 ## OWASP LLM Top 10 (2025)
 

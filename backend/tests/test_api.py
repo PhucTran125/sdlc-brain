@@ -126,7 +126,15 @@ def test_health_and_openapi(env):
 
 def test_oauth_mode_requires_signed_cookie(engine, db, tmp_path):
     settings = Settings(
-        raw_store_dir=str(tmp_path), guard_config=None, auth_mode="oauth", session_key="k" * 32
+        raw_store_dir=str(tmp_path),
+        guard_config=None,
+        auth_mode="oauth",
+        session_key="k" * 32,
+        secret_key="s" * 40,
+        oauth_client_id="cid",
+        oauth_client_secret="secret",
+        public_url="https://kb.example.com",
+        admins=["an"],
     )
     client = TestClient(create_app(settings, engine=engine, providers=scripted()))
     assert client.get("/api/projects").status_code == 401

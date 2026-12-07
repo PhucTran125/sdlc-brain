@@ -22,12 +22,13 @@ TITLES = {
     404: "Không tìm thấy",
     409: "Xung đột trạng thái",
     413: "Dữ liệu quá lớn",
+    429: "Quá nhiều yêu cầu",
     422: "Dữ liệu không hợp lệ",
     500: "Lỗi máy chủ",
 }
 
 
-ERROR_STATUSES = (400, 401, 403, 404, 409, 413, 422, 500, 503)
+ERROR_STATUSES = (400, 401, 403, 404, 409, 413, 422, 429, 500, 503)
 
 
 def declared_errors() -> dict[int | str, dict[str, Any]]:
@@ -82,7 +83,10 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(Problem)
     async def on_problem(request: Request, exc: Problem) -> JSONResponse:
-        return body(request, exc.status, exc.detail, **exc.extra)
+        response = body(request, exc.status, exc.detail, **exc.extra)
+        if exc.status == 429 and "retry_after" in exc.extra:
+            response.headers["retry-after"] = str(exc.extra["retry_after"])
+        return response
 
     @app.exception_handler(StarletteHTTPException)
     async def on_http(request: Request, exc: StarletteHTTPException) -> JSONResponse:

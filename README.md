@@ -54,7 +54,9 @@ Mở http://localhost:3000, tạo dự án, kéo thả `samples/synthetic/intake
 
 ### Dùng AI của bạn
 
-Sao chép `config/llm.yaml` ra thư mục riêng (ví dụ `~/kb-config/llm.yaml`; chép cả `guard.yaml` nếu dùng Docker), sửa mục `roles` trỏ `extractor` và `guard_llm` tới profile bạn muốn. Nên dùng hai model khác nhau cho hai vai trò.
+Cách nhanh nhất: mở **Cài đặt AI** trên web (http://localhost:3000/settings/llm), bấm "Nhập vào ứng dụng để chỉnh sửa", thêm profile (Claude, Ollama, vLLM, tương thích OpenAI), dán khóa API (cần đặt `KB_SECRET_KEY` ≥ 32 ký tự để ứng dụng lưu khóa mã hóa), gán vai trò, bấm "Kiểm tra kết nối". Vẫn phải tắt chế độ demo như bên dưới.
+
+Cách dùng tệp: sao chép `config/llm.yaml` ra thư mục riêng (ví dụ `~/kb-config/llm.yaml`; chép cả `guard.yaml` nếu dùng Docker), sửa mục `roles` trỏ `extractor` và `guard_llm` tới profile bạn muốn. Nên dùng hai model khác nhau cho hai vai trò.
 
 - **Claude**: đặt `ANTHROPIC_API_KEY` (hoặc `ant auth login` khi chạy không Docker).
 - **Ollama**: `brew install ollama && ollama serve`, `ollama pull <model>`, dùng profile `ollama` (đổi `model`). Trong Docker đổi `localhost` thành `host.docker.internal`. Đặt `policy.local_only: true` nếu dữ liệu không được rời máy.
@@ -116,5 +118,5 @@ Chạy không cần DB: `cd backend && uv run kb run ../samples/synthetic/intake
 
 - Chưa gọi Claude thật trong CI hay trong lần phát triển này (cần khóa API): mọi số liệu recall/báo động giả của guard LLM là **chưa đo** cho đến khi chạy `kb eval` với model thật.
 - Docker image và `docker compose up` chưa chạy được trong môi trường phát triển (không có Docker daemon); cấu hình đã qua `docker compose config`.
-- Đăng nhập OAuth GitLab mới có khung (cookie ký HMAC), chưa thử với GitLab thật. Chế độ `dev` chỉ để thử.
+- Đăng nhập GitHub OAuth, kiểm tra kết nối và thẩm định model từ giao diện mới được test bằng server giả, chưa thử với GitHub hay model thật. Chế độ `dev` chỉ để thử trên máy của bạn. Xem mục Production trong [docs/ops.md](docs/ops.md).
 - Đọc OCR/ảnh tiếng Việt chưa đo; ghi âm để giai đoạn 2.

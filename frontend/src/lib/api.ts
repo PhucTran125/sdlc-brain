@@ -8,6 +8,11 @@ export type Finding = components["schemas"]["FindingOut"];
 export type Question = components["schemas"]["QuestionOut"];
 export type Compare = components["schemas"]["CompareOut"];
 export type Draft = components["schemas"]["DraftOut"];
+export type LlmSettings = components["schemas"]["LlmSettingsOut"];
+export type LlmProfile = components["schemas"]["ProfileOut"];
+export type ProfileBody = components["schemas"]["ProfileIn"];
+export type TestResult = components["schemas"]["TestOut"];
+export type Qualification = components["schemas"]["QualificationOut"];
 
 export const api = createClient<paths>({ baseUrl: "" });
 

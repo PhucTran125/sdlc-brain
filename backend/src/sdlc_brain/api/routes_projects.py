@@ -19,6 +19,7 @@ from ..settings import Settings
 from ..store import RawStore
 from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, project_or_404
 from .problems import Problem
+from .ratelimit import WriteLimit
 from .schemas import (
     GitIn,
     ProjectGitOut,
@@ -29,7 +30,7 @@ from .schemas import (
     SubmissionOut,
 )
 
-router = APIRouter(prefix="/api", dependencies=[GuardDep])
+router = APIRouter(prefix="/api", dependencies=[GuardDep, WriteLimit])
 
 
 class NoteIn(BaseModel):

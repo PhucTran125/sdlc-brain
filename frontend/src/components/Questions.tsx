@@ -1,8 +1,13 @@
 "use client";
 
+import { MessageCircleQuestion, Send } from "lucide-react";
 import { useState } from "react";
-import { Alert } from "./Badge";
 import { api, problemText, type Question, type Submission } from "@/lib/api";
+import { Pill } from "./ui/Badge";
+import { Button } from "./ui/Button";
+import { Card } from "./ui/Card";
+import { Alert, Empty } from "./ui/Feedback";
+import { Field, Textarea } from "./ui/Field";
 
 type Props = { submission: Submission; questions: Question[]; onSent: () => void; onSegment: (id: string) => void };
 
@@ -25,44 +30,50 @@ export function QuestionsView({ submission, questions, onSent, onSegment }: Prop
     onSent();
   }
 
-  if (questions.length === 0) return <p>Không có câu hỏi mở nào.</p>;
+  if (questions.length === 0) {
+    return <Empty icon={MessageCircleQuestion} title="Không có câu hỏi mở nào" />;
+  }
   return (
-    <form onSubmit={send}>
+    <form onSubmit={send} className="space-y-4">
       <Alert message={error} />
       {questions.map((q) => (
-        <div key={q.id} className="card">
-          <p>
-            <strong>{q.kb_id}</strong>{" "}
-            {q.blocking ? <span className="badge bad">Chặn</span> : <span className="badge info">Không chặn</span>}{" "}
-            {q.state === "answered" ? <span className="badge ok">Đã trả lời</span> : null}
-          </p>
+        <Card key={q.id}>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <strong className="font-mono text-sm">{q.kb_id}</strong>
+            {q.blocking ? <Pill tone="bad">Chặn</Pill> : <Pill tone="info">Không chặn</Pill>}
+            {q.state === "answered" ? <Pill tone="ok">Đã trả lời</Pill> : null}
+          </div>
           <p>{q.text}</p>
-          {q.asked_to ? <p className="muted">Người trả lời được: {q.asked_to}</p> : null}
+          {q.asked_to ? <p className="mt-1 text-sm text-muted">Người trả lời được: {q.asked_to}</p> : null}
           {q.segment_id ? (
-            <p><button type="button" className="secondary" onClick={() => onSegment(q.segment_id ?? "")}>Xem đoạn gốc {q.segment_id}</button></p>
+            <Button className="mt-3" size="sm" variant="secondary" onClick={() => onSegment(q.segment_id ?? "")}>
+              Xem đoạn gốc {q.segment_id}
+            </Button>
           ) : null}
           {q.state === "answered" ? (
-            <p><strong>Trả lời:</strong> {q.answer_text}</p>
+            <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm"><strong>Trả lời:</strong> {q.answer_text}</p>
           ) : (
-            <>
-              <label htmlFor={`tra-loi-${q.id}`}>Câu trả lời của BA</label>
-              <textarea
+            <Field id={`tra-loi-${q.id}`} label="Câu trả lời của BA" className="mt-3">
+              <Textarea
                 id={`tra-loi-${q.id}`}
                 rows={3}
                 disabled={!canAnswer}
                 value={answers[q.kb_id] ?? ""}
                 onChange={(e) => setAnswers({ ...answers, [q.kb_id]: e.target.value })}
               />
-            </>
+            </Field>
           )}
-        </div>
+        </Card>
       ))}
       {open.length > 0 ? (
-        <button type="submit" disabled={!canAnswer || Object.values(answers).every((v) => v.trim() === "")}>
+        <Button type="submit" disabled={!canAnswer || Object.values(answers).every((v) => v.trim() === "")}>
+          <Send aria-hidden className="size-4" />
           Gửi trả lời và chạy lại vòng sửa
-        </button>
+        </Button>
       ) : null}
-      {!canAnswer && open.length > 0 ? <p className="muted">Chỉ trả lời được khi lô ở trạng thái “Cần BA bổ sung” hoặc “Cần người xử lý”.</p> : null}
+      {!canAnswer && open.length > 0 ? (
+        <p className="text-sm text-muted">Chỉ trả lời được khi lô ở trạng thái “Cần BA bổ sung” hoặc “Cần người xử lý”.</p>
+      ) : null}
     </form>
   );
 }

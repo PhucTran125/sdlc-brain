@@ -19,8 +19,10 @@ from ..services import llm_settings as svc
 from ..services.qualify import Builder
 from ..settings import Settings
 from ..vault import VaultError
+from .auth import is_admin
 from .deps import GuardDep, SessionDep, SettingsDep, UserDep
 from .problems import Problem
+from .ratelimit import WriteLimit, limit
 from .schemas_llm import (
     LlmSettingsOut,
     ProfileCreate,
@@ -31,11 +33,7 @@ from .schemas_llm import (
     TestOut,
 )
 
-router = APIRouter(prefix="/api/llm", dependencies=[GuardDep])
-
-
-def is_admin(settings: Settings, user: str) -> bool:
-    return settings.auth_mode == "dev" or user in settings.admins
+router = APIRouter(prefix="/api/llm", dependencies=[GuardDep, WriteLimit])
 
 
 def admin_only(settings: SettingsDep, user: UserDep) -> str:
@@ -210,7 +208,11 @@ def _clean(message: str, secret: str | None) -> str:
     return text[:400]
 
 
-@router.post("/profiles/{name}/test", response_model=TestOut)
+@router.post(
+    "/profiles/{name}/test",
+    response_model=TestOut,
+    dependencies=[Depends(limit("llm-test", 10, 60))],
+)
 def test_profile(
     name: str, request: Request, session: SessionDep, settings: SettingsDep, user: AdminDep
 ) -> TestOut:
@@ -265,7 +267,12 @@ def test_profile(
     )
 
 
-@router.post("/qualify", status_code=202, response_model=LlmSettingsOut)
+@router.post(
+    "/qualify",
+    status_code=202,
+    response_model=LlmSettingsOut,
+    dependencies=[Depends(limit("llm-qualify", 3, 3600))],
+)
 def qualify(session: SessionDep, settings: SettingsDep, user: AdminDep) -> LlmSettingsOut:
     if settings.demo_replay:
         raise Problem(409, "Đang ở chế độ demo: tắt KB_DEMO_REPLAY để thẩm định model thật")
