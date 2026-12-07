@@ -15,6 +15,65 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up --build
 
 Mở http://localhost:3000, tạo dự án, kéo thả `samples/synthetic/intake.md`, bấm "Chuẩn hóa". Mặc định chạy **chế độ demo**: phản hồi LLM được phát lại từ `samples/synthetic/replay.json`, không cần khóa API và **không phải chất lượng model thật**. Dùng model thật: đặt `ANTHROPIC_API_KEY` và để trống `KB_DEMO_REPLAY` trong `deploy/.env`.
 
+## Chạy local trên Mac để test
+
+Hai cách: Docker (ít bước nhất) hoặc không Docker (dễ xem log). Cả hai mặc định ở chế độ demo; muốn dùng AI thật thì làm bước "Dùng AI của bạn".
+
+### Cách A: Docker Desktop
+
+```bash
+brew install --cask docker                    # mở Docker Desktop một lần cho tới khi chạy
+git clone https://github.com/PhucTran125/sdlc-brain && cd sdlc-brain && git checkout develop
+cp deploy/.env.example deploy/.env            # đổi POSTGRES_PASSWORD
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up --build
+```
+
+Mở http://localhost:3000. Dừng: Ctrl+C. Xóa cả dữ liệu: thêm `down -v`.
+
+### Cách B: không Docker
+
+```bash
+brew install uv node@22 postgresql@18 && brew services start postgresql@18
+createuser -s sdlc && createdb -O sdlc sdlc && psql -d postgres -c "ALTER USER sdlc PASSWORD 'sdlc'"
+cp backend/.env.example backend/.env
+make install && (cd frontend && npm ci)
+cd backend && uv run alembic upgrade head
+```
+
+Mở ba cửa sổ terminal:
+
+```bash
+cd backend && uv run python -m sdlc_brain api      # cổng 8000
+cd backend && uv run python -m sdlc_brain worker
+cd frontend && npm run dev                          # cổng 3000
+```
+
+### Thử nhanh bằng demo
+
+Mở http://localhost:3000, tạo dự án, kéo thả `samples/synthetic/intake.md`, bấm "Chuẩn hóa". Kết quả là phản hồi ghi sẵn, không phải chất lượng model.
+
+### Dùng AI của bạn
+
+Sao chép `config/llm.yaml` ra thư mục riêng (ví dụ `~/kb-config/llm.yaml`; chép cả `guard.yaml` nếu dùng Docker), sửa mục `roles` trỏ `extractor` và `guard_llm` tới profile bạn muốn. Nên dùng hai model khác nhau cho hai vai trò.
+
+- **Claude**: đặt `ANTHROPIC_API_KEY` (hoặc `ant auth login` khi chạy không Docker).
+- **Ollama**: `brew install ollama && ollama serve`, `ollama pull <model>`, dùng profile `ollama` (đổi `model`). Trong Docker đổi `localhost` thành `host.docker.internal`. Đặt `policy.local_only: true` nếu dữ liệu không được rời máy.
+- **Dịch vụ tương thích OpenAI khác**: profile `openai_compatible` với `base_url` và `api_key_env` (tên biến chứa khóa).
+
+Rồi bỏ chế độ demo: xóa dòng `KB_DEMO_REPLAY` trong `backend/.env`, hoặc đặt `KB_DEMO_REPLAY=` (rỗng) trong `deploy/.env`. Docker: đặt thêm `KB_CONFIG_DIR=~/kb-config` (đường dẫn tuyệt đối). Khởi động lại api và worker.
+
+Guard LLM chỉ chặn sau khi model qua thẩm định: chạy `cd backend && uv run kb qualify` (Docker: `docker compose -f deploy/docker-compose.yml exec api kb qualify`). Trước đó phát hiện của nó chỉ là cảnh báo.
+
+### Mở MR vào kho tri thức GitHub
+
+1. Tạo một kho GitHub riêng cho tri thức, có nhánh `main` (đã có ít nhất một commit).
+2. Tạo fine-grained token chỉ cho kho đó, quyền Contents và Pull requests: Read and write. Đặt `KB_GIT_TOKEN` (và `KB_GIT_BASE_BRANCH` nếu nhánh gốc không phải `main`) vào `backend/.env` hoặc `deploy/.env`; khởi động lại.
+3. Trong dự án trên web, mục "Kho tri thức trên Git": chọn GitHub, nhập `chu-so-huu/ten-kho`, Lưu. Sau khi bài nộp đạt, bấm mở MR.
+
+### Chạy thử với bộ IT-helpdesk thật
+
+Bộ này chỉ giữ cục bộ trong `samples/real/it-helpdesk/` (không commit). Tạo dự án mới, kéo thả 5 tệp `.md`/`.yaml` (và các ảnh trong `images/` nếu profile `extractor` có `vision: true`), bấm "Chuẩn hóa". Mong đợi: guard bắt 5 mâu thuẫn ghi trong `samples/real/it-helpdesk/README.md`. Điều này chỉ đúng nếu model thật làm được; chưa đo. Ngân sách mỗi bài nộp mặc định 5 USD (`KB_BUDGET_USD_PER_SUBMISSION`).
+
 ## Phát triển
 
 Cần Python 3.13 với `uv`, Node 22, PostgreSQL 16+ (test cần một DB rỗng `sdlc_test`).

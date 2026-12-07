@@ -30,6 +30,22 @@ profiles:
     limits: { max_concurrency: 2, timeout_s: 900 }
     pricing: { input_per_mtok: 4.0, output_per_mtok: 20.0, cache_read_per_mtok: 0.20, cache_write_per_mtok: 5.0 }
 
+  # Ollama chạy trên máy: đổi `model` thành model đã `ollama pull`. Trong Docker, localhost đổi thành
+  # host.docker.internal. Chưa thử với server thật; nếu model không hỗ trợ json_schema, đổi
+  # structured_output thành json_mode.
+  ollama:
+    adapter: openai_compatible
+    base_url: http://localhost:11434/v1
+    model: qwen3:14b
+    data_leaves_premises: false
+    capabilities:
+      structured_output: native_schema
+      prompt_cache: none
+      context_tokens: 32768
+      vision: false
+      sampling_params: true
+    limits: { max_concurrency: 1, timeout_s: 900 }
+
   # Ví dụ model local qua vLLM/Ollama (các con số chỉ minh họa, chưa kiểm cho tiếng Việt)
   local-vllm:
     adapter: openai_compatible

@@ -5,7 +5,7 @@ import { Alert } from "./Badge";
 import { api, problemText } from "@/lib/api";
 
 export function GitSettings({ projectId }: { projectId: number }) {
-  const [host, setHost] = useState<"none" | "gitlab" | "github">("none");
+  const [host, setHost] = useState<"none" | "gitlab" | "github">("github");
   const [project, setProject] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
