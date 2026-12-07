@@ -1,0 +1,126 @@
+"""Mô hình dữ liệu của API (sinh OpenAPI 3.1)."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    local_only: bool = False
+
+
+class ProjectOut(Out):
+    id: int
+    name: str
+    local_only: bool
+    created_at: dt.datetime
+
+
+class RawOut(Out):
+    id: int
+    filename: str
+    kind: str
+    size: int
+    source_rank: int
+    parse_status: str
+    parse_error: str | None
+    created_at: dt.datetime
+
+
+class SubmissionIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    raw_ids: list[int] = Field(min_length=1)
+
+
+class SubmissionOut(Out):
+    id: int
+    project_id: int
+    title: str
+    status: str
+    round: int
+    verdict: str | None
+    mr_url: str | None
+    tokens_in: int
+    tokens_out: int
+    cost_usd: float
+    error: str | None
+    created_by: str
+    created_at: dt.datetime
+    updated_at: dt.datetime | None
+
+
+class FindingOut(Out):
+    id: int
+    round: int
+    criterion: str
+    severity: str
+    method: str
+    fix_by: str
+    item: str | None
+    message: str
+    quote: str | None
+    segment_id: str | None
+    suggested_fix: str | None
+    demoted: bool
+
+
+class QuestionOut(Out):
+    id: int
+    kb_id: str
+    text: str
+    segment_id: str | None
+    quote: str | None
+    blocking: bool
+    asked_to: str | None
+    state: str
+    answer_text: str | None
+
+
+class AnswersIn(BaseModel):
+    answers: dict[str, str] = Field(min_length=1)
+
+
+class SegmentOut(Out):
+    id: str
+    kind: str
+    text: str
+    line_start: int
+    line_end: int
+    heading_path: list[str]
+
+
+class RawWithSegments(BaseModel):
+    raw: RawOut
+    segments: list[SegmentOut]
+
+
+class SourceOut(BaseModel):
+    segment_id: str
+    quote: str
+    match: str
+    score: float
+
+
+class DraftOut(BaseModel):
+    kb_id: str
+    type: str
+    title: str
+    path: str
+    body_md: str
+    frontmatter: dict[str, Any]
+    sources: list[SourceOut]
+
+
+class CompareOut(BaseModel):
+    round: int
+    raws: list[RawWithSegments]
+    items: list[DraftOut]
+    findings: list[FindingOut]
