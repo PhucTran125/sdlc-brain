@@ -3,11 +3,13 @@ không phụ thuộc LLM."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import yaml
 
 from .models import (
+    AcceptanceCriterion,
     Actor,
     Claim,
     Entity,
@@ -18,6 +20,7 @@ from .models import (
     Rule,
     Term,
     TestCase,
+    Transition,
     iter_claims,
 )
 from .segment import Segment
@@ -142,95 +145,142 @@ def _frontmatter(item: Item, segments: dict[str, Segment]) -> dict[str, Any]:
     return fm
 
 
+def _body_term(item: Term, L: dict[str, str]) -> list[str]:
+    return [
+        f"## {L['definition']}\n{_tag(item.definition)}\n",
+        _bullets(L["examples"], item.examples),
+    ]
+
+
+def _body_actor(item: Actor, L: dict[str, str]) -> list[str]:
+    return [
+        f"## {L['description']}\n{_tag(item.description)}\n",
+        _bullets(L["can"], item.can),
+        _bullets(L["cannot"], item.cannot),
+    ]
+
+
+def _body_process(item: Process, L: dict[str, str]) -> list[str]:
+    out = [f"## {L['steps']} ({item.variant})\n"]
+    for n, step in enumerate(item.steps, 1):
+        line = f"{n}. **{step.actor}**: {_tag(step.action)}"
+        out.append(line + (f" → {step.result}" if step.result else ""))
+        if step.exception:
+            out.append(f"   - {L['exceptions']}: {_tag(step.exception)}")
+    return [*out, ""]
+
+
+def _transition_line(t: Transition) -> str:
+    extra = f" ({_tag(t.condition)})" if t.condition else ""
+    by = f" bởi {t.by}" if t.by else ""
+    return f"- {t.from_state} → {t.to_state}{by}{extra}"
+
+
+def _body_entity(item: Entity, L: dict[str, str]) -> list[str]:
+    out = [
+        f"## {L['description']}\n{_tag(item.description)}\n",
+        _bullets(L["attributes"], item.attributes),
+    ]
+    if item.states:
+        out.append(f"\n## {L['states']}\n" + ", ".join(item.states) + "\n")
+    if item.transitions:
+        out.append(f"\n## {L['transitions']}")
+        out.extend(_transition_line(t) for t in item.transitions)
+        out.append("")
+    return out
+
+
+def _rule_exceptions(item: Rule, L: dict[str, str]) -> str:
+    if item.exceptions:
+        return _bullets(L["exceptions"], item.exceptions)
+    if item.no_known_exceptions:
+        return f"\n## {L['exceptions']}\n- {L['no_exceptions']}\n"
+    return ""
+
+
+def _body_rule(item: Rule, L: dict[str, str]) -> list[str]:
+    out = [
+        f"## {L['statement']}\n{_tag(item.statement)}\n",
+        _bullets(L["conditions"], item.conditions),
+        _rule_exceptions(item, L),
+    ]
+    if item.examples:
+        out.append(f"\n## {L['examples']}\n| Đầu vào | Kết quả mong đợi |\n|---|---|")
+        out.extend(f"| {e.given} | {e.expected} |" for e in item.examples)
+        out.append("")
+    return out
+
+
+def _ac_lines(ac: AcceptanceCriterion) -> list[str]:
+    out = [f"### {ac.id}: {ac.title}", f"- rules: [{', '.join(ac.rules)}]"]
+    out.extend(f"- **{'Given' if i == 0 else 'And'}** {_tag(g)}" for i, g in enumerate(ac.given))
+    out.append(f"- **When** {_tag(ac.when)}")
+    out.extend(f"- **{'Then' if i == 0 else 'And'}** {_tag(x)}" for i, x in enumerate(ac.then))
+    return [*out, ""]
+
+
+def _feature_head(item: Feature, L: dict[str, str]) -> list[str]:
+    out = []
+    if item.goal:
+        out.append(f"## {L['goal']}\n{_tag(item.goal)}\n")
+    out.append(
+        f"## {L['story']}\nLà **{item.role}**, tôi muốn **{item.want}**, "
+        f"để **{item.benefit}**. [{item.story_claim.segment_id}]\n"
+    )
+    if item.scope_in or item.scope_out:
+        out.append(f"## {L['scope']}")
+        out.extend(f"- {L['scope_in']}: {s}" for s in item.scope_in)
+        out.extend(f"- {L['scope_out']}: {s}" for s in item.scope_out)
+        out.append("")
+    return out
+
+
+def _body_feature(item: Feature, L: dict[str, str]) -> list[str]:
+    out = [*_feature_head(item, L), f"## {L['acceptance']}\n"]
+    for ac in item.acceptance:
+        out.extend(_ac_lines(ac))
+    if item.nfr:
+        out.append(f"## {L['nfr']}")
+        out.extend(f"- NFR-{n}: {_tag(x.text)}" for n, x in enumerate(item.nfr, 1))
+        out.append("")
+    if item.open_questions:
+        out.append(f"## {L['open_q']}")
+        out.extend(f"- {q}" for q in item.open_questions)
+        out.append("")
+    return out
+
+
+def _body_testcase(item: TestCase, L: dict[str, str]) -> list[str]:
+    out = [f"## {L['preconditions']}", *(f"- {p}" for p in item.preconditions)]
+    out += [f"\n## {L['steps']}", *(f"{n}. {s}" for n, s in enumerate(item.steps, 1))]
+    out += [f"\n## {L['expected']}", *(f"- {e}" for e in item.expected)]
+    if item.data:
+        out += [f"\n## {L['test_data']}", *(f"- {k}: {v}" for k, v in item.data.items())]
+    return [*out, ""]
+
+
+def _body_question(item: Question, L: dict[str, str]) -> list[str]:
+    out = [f"## {L['question']}\n{_tag(item.question)}\n"]
+    if item.impact:
+        out.append(f"## {L['impact']}\n{item.impact}\n")
+    out.append(f"## {L['answer']}\n- Ai trả lời, ngày:\n- Nội dung:\n- Đã chuyển thành:\n")
+    return out
+
+
+_BODIES: dict[str, Callable[[Any, dict[str, str]], list[str]]] = {
+    "TERM": _body_term,
+    "ACT": _body_actor,
+    "PROC": _body_process,
+    "ENT": _body_entity,
+    "RULE": _body_rule,
+    "FEAT": _body_feature,
+    "TC": _body_testcase,
+    "Q": _body_question,
+}
+
+
 def _body(item: Item, L: dict[str, str]) -> str:
-    out: list[str] = []
-    if isinstance(item, Term):
-        out.append(f"## {L['definition']}\n{_tag(item.definition)}\n")
-        out.append(_bullets(L["examples"], item.examples))
-    elif isinstance(item, Actor):
-        out.append(f"## {L['description']}\n{_tag(item.description)}\n")
-        out.append(_bullets(L["can"], item.can))
-        out.append(_bullets(L["cannot"], item.cannot))
-    elif isinstance(item, Process):
-        out.append(f"## {L['steps']} ({item.variant})\n")
-        for n, s in enumerate(item.steps, 1):
-            line = f"{n}. **{s.actor}**: {_tag(s.action)}"
-            if s.result:
-                line += f" → {s.result}"
-            out.append(line)
-            if s.exception:
-                out.append(f"   - {L['exceptions']}: {_tag(s.exception)}")
-        out.append("")
-    elif isinstance(item, Entity):
-        out.append(f"## {L['description']}\n{_tag(item.description)}\n")
-        out.append(_bullets(L["attributes"], item.attributes))
-        if item.states:
-            out.append(f"\n## {L['states']}\n" + ", ".join(item.states) + "\n")
-        if item.transitions:
-            out.append(f"\n## {L['transitions']}")
-            for t in item.transitions:
-                extra = f" ({_tag(t.condition)})" if t.condition else ""
-                by = f" bởi {t.by}" if t.by else ""
-                out.append(f"- {t.from_state} → {t.to_state}{by}{extra}")
-            out.append("")
-    elif isinstance(item, Rule):
-        out.append(f"## {L['statement']}\n{_tag(item.statement)}\n")
-        out.append(_bullets(L["conditions"], item.conditions))
-        if item.exceptions:
-            out.append(_bullets(L["exceptions"], item.exceptions))
-        elif item.no_known_exceptions:
-            out.append(f"\n## {L['exceptions']}\n- {L['no_exceptions']}\n")
-        if item.examples:
-            out.append(f"\n## {L['examples']}\n| Đầu vào | Kết quả mong đợi |\n|---|---|")
-            out.extend(f"| {e.given} | {e.expected} |" for e in item.examples)
-            out.append("")
-    elif isinstance(item, Feature):
-        if item.goal:
-            out.append(f"## {L['goal']}\n{_tag(item.goal)}\n")
-        out.append(
-            f"## {L['story']}\nLà **{item.role}**, tôi muốn **{item.want}**, "
-            f"để **{item.benefit}**. [{item.story_claim.segment_id}]\n"
-        )
-        if item.scope_in or item.scope_out:
-            out.append(f"## {L['scope']}")
-            out.extend(f"- {L['scope_in']}: {s}" for s in item.scope_in)
-            out.extend(f"- {L['scope_out']}: {s}" for s in item.scope_out)
-            out.append("")
-        out.append(f"## {L['acceptance']}\n")
-        for ac in item.acceptance:
-            out.append(f"### {ac.id}: {ac.title}")
-            out.append(f"- rules: [{', '.join(ac.rules)}]")
-            for i, g in enumerate(ac.given):
-                out.append(f"- **{'Given' if i == 0 else 'And'}** {_tag(g)}")
-            out.append(f"- **When** {_tag(ac.when)}")
-            for i, th in enumerate(ac.then):
-                out.append(f"- **{'Then' if i == 0 else 'And'}** {_tag(th)}")
-            out.append("")
-        if item.nfr:
-            out.append(f"## {L['nfr']}")
-            out.extend(f"- NFR-{n}: {_tag(x.text)}" for n, x in enumerate(item.nfr, 1))
-            out.append("")
-        if item.open_questions:
-            out.append(f"## {L['open_q']}")
-            out.extend(f"- {q}" for q in item.open_questions)
-            out.append("")
-    elif isinstance(item, TestCase):
-        out.append(f"## {L['preconditions']}")
-        out.extend(f"- {p}" for p in item.preconditions)
-        out.append(f"\n## {L['steps']}")
-        out.extend(f"{n}. {s}" for n, s in enumerate(item.steps, 1))
-        out.append(f"\n## {L['expected']}")
-        out.extend(f"- {e}" for e in item.expected)
-        if item.data:
-            out.append(f"\n## {L['test_data']}")
-            out.extend(f"- {k}: {v}" for k, v in item.data.items())
-        out.append("")
-    elif isinstance(item, Question):
-        out.append(f"## {L['question']}\n{_tag(item.question)}\n")
-        if item.impact:
-            out.append(f"## {L['impact']}\n{item.impact}\n")
-        out.append(f"## {L['answer']}\n- Ai trả lời, ngày:\n- Nội dung:\n- Đã chuyển thành:\n")
-    return "\n".join(out)
+    return "\n".join(_BODIES[item.type](item, L))
 
 
 def render_item(

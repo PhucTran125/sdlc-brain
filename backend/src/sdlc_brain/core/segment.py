@@ -34,99 +34,99 @@ class Segment(BaseModel):
         return f"dòng {self.line_start}-{self.line_end}"
 
 
-def _seg_id(n: int) -> str:
-    return f"S-{n:04d}"
+class _Splitter:
+    def __init__(self, raw: str, lines: list[str], start: int) -> None:
+        self.raw = raw
+        self.lines = lines
+        self.out: list[Segment] = []
+        self.headings: list[tuple[int, str]] = []
+        self.counter = start
+        self.para: list[str] = []
+        self.para_start = 0
+        self.in_fence = False
+
+    def add(self, kind: SegmentKind, body: str, first: int, last: int) -> None:
+        text = normalize(body)
+        if not text:
+            return
+        self.out.append(
+            Segment(
+                id=f"S-{self.counter:04d}",
+                raw=self.raw,
+                order=len(self.out),
+                kind=kind,
+                text=text,
+                line_start=first,
+                line_end=last,
+                heading_path=[h for _, h in self.headings],
+            )
+        )
+        self.counter += 1
+
+    def flush(self) -> None:
+        if self.para:
+            last = self.para_start + len(self.para) - 1
+            self.add("paragraph", " ".join(self.para), self.para_start, last)
+            self.para = []
+
+    def frontmatter(self) -> int:
+        if not self.lines or self.lines[0].strip() != "---":
+            return 0
+        end = next((i for i in range(1, len(self.lines)) if self.lines[i].strip() == "---"), None)
+        if end is None:
+            return 0
+        self.add("frontmatter", " ".join(self.lines[1:end]), 1, end + 1)
+        return end + 1
+
+    def heading(self, match: re.Match[str], number: int) -> None:
+        self.flush()
+        level = len(match.group(1))
+        while self.headings and self.headings[-1][0] >= level:
+            self.headings.pop()
+        self.headings.append((level, normalize(match.group(2))))
+        self.add("heading", match.group(2), number, number)
+
+    def table_row(self, line: str, number: int) -> None:
+        self.flush()
+        if _TABLE_SEP.match(line):
+            return
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        self.add("table_row", " | ".join(c for c in cells if c), number, number)
+
+    def line(self, line: str, number: int) -> None:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            self.flush()
+            self.in_fence = not self.in_fence
+            return
+        if self.in_fence:
+            self.add("paragraph", line, number, number)
+            return
+        if not stripped:
+            self.flush()
+            return
+        heading = _HEADING.match(line)
+        if heading:
+            self.heading(heading, number)
+            return
+        if _TABLE.match(line):
+            self.table_row(line, number)
+            return
+        item = _LIST.match(line)
+        if item:
+            self.flush()
+            self.add("list_item", item.group(1), number, number)
+            return
+        if not self.para:
+            self.para_start = number
+        self.para.append(stripped)
 
 
 def segment_text(raw: str, text: str, *, start: int = 1) -> list[Segment]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    out: list[Segment] = []
-    headings: list[tuple[int, str]] = []
-    counter = start
-
-    def add(kind: SegmentKind, body: str, l0: int, l1: int) -> None:
-        nonlocal counter
-        body = normalize(body)
-        if not body:
-            return
-        out.append(
-            Segment(
-                id=_seg_id(counter),
-                raw=raw,
-                order=len(out),
-                kind=kind,
-                text=body,
-                line_start=l0,
-                line_end=l1,
-                heading_path=[h for _, h in headings],
-            )
-        )
-        counter += 1
-
-    i = 0
-    n = len(lines)
-    if n and lines[0].strip() == "---":
-        j = 1
-        while j < n and lines[j].strip() != "---":
-            j += 1
-        if j < n:
-            add("frontmatter", " ".join(lines[1:j]), 1, j + 1)
-            i = j + 1
-
-    para: list[str] = []
-    para_start = 0
-
-    def flush() -> None:
-        nonlocal para
-        if para:
-            add("paragraph", " ".join(para), para_start, para_start + len(para) - 1)
-            para = []
-
-    in_fence = False
-    while i < n:
-        line = lines[i]
-        lineno = i + 1
-        stripped = line.strip()
-        if stripped.startswith("```"):
-            flush()
-            in_fence = not in_fence
-            i += 1
-            continue
-        if in_fence:
-            add("paragraph", line, lineno, lineno)
-            i += 1
-            continue
-        if not stripped:
-            flush()
-            i += 1
-            continue
-        m = _HEADING.match(line)
-        if m:
-            flush()
-            level = len(m.group(1))
-            while headings and headings[-1][0] >= level:
-                headings.pop()
-            title = normalize(m.group(2))
-            headings.append((level, title))
-            add("heading", m.group(2), lineno, lineno)
-            i += 1
-            continue
-        if _TABLE.match(line):
-            flush()
-            if not _TABLE_SEP.match(line):
-                cells = [c.strip() for c in stripped.strip("|").split("|")]
-                add("table_row", " | ".join(c for c in cells if c), lineno, lineno)
-            i += 1
-            continue
-        m = _LIST.match(line)
-        if m:
-            flush()
-            add("list_item", m.group(1), lineno, lineno)
-            i += 1
-            continue
-        if not para:
-            para_start = lineno
-        para.append(stripped)
-        i += 1
-    flush()
-    return out
+    splitter = _Splitter(raw, lines, start)
+    first = splitter.frontmatter()
+    for index in range(first, len(lines)):
+        splitter.line(lines[index], index + 1)
+    splitter.flush()
+    return splitter.out

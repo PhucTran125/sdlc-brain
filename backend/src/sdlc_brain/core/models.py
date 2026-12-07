@@ -6,6 +6,7 @@ Các trường `match` và `score` của Claim do code điền sau khi kiểm qu
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -14,6 +15,7 @@ from .ids import IdAllocator
 from .quote import QuoteMatch, verify_quote
 from .segment import Segment
 
+Remap = Callable[[list[str]], list[str]]
 Confidence = Literal["high", "medium", "low"]
 
 
@@ -40,12 +42,22 @@ class _Base(BaseModel):
     confidence: Confidence = "medium"
     open_questions: list[str] = []
 
+    def claims(self) -> list[Claim]:
+        raise NotImplementedError
+
+    def remap(self, fix: Remap) -> None:
+        self.related = fix(self.related)
+        self.open_questions = fix(self.open_questions)
+
 
 class Term(_Base):
     type: Literal["TERM"] = "TERM"
     definition: Claim
     aliases: list[str] = []
     examples: list[Claim] = []
+
+    def claims(self) -> list[Claim]:
+        return [self.definition, *self.examples]
 
 
 class Actor(_Base):
@@ -54,6 +66,9 @@ class Actor(_Base):
     can: list[Claim] = []
     cannot: list[Claim] = []
     external_system: bool = False
+
+    def claims(self) -> list[Claim]:
+        return [self.description, *self.can, *self.cannot]
 
 
 class ProcStep(BaseModel):
@@ -67,6 +82,14 @@ class Process(_Base):
     type: Literal["PROC"] = "PROC"
     variant: Literal["as_is", "to_be"] = "to_be"
     steps: list[ProcStep]
+
+    def claims(self) -> list[Claim]:
+        out: list[Claim] = []
+        for step in self.steps:
+            out.append(step.action)
+            if step.exception:
+                out.append(step.exception)
+        return out
 
 
 class Transition(BaseModel):
@@ -82,6 +105,10 @@ class Entity(_Base):
     attributes: list[Claim] = []
     states: list[str] = []
     transitions: list[Transition] = []
+
+    def claims(self) -> list[Claim]:
+        conditions = [t.condition for t in self.transitions if t.condition]
+        return [self.description, *self.attributes, *conditions]
 
 
 class RuleExample(BaseModel):
@@ -100,6 +127,14 @@ class Rule(_Base):
     effective_from: str | None = None
     effective_to: str | None = None
     supersedes: list[str] = []
+
+    def claims(self) -> list[Claim]:
+        examples = [e.claim for e in self.examples if e.claim]
+        return [self.statement, *self.conditions, *self.exceptions, *examples]
+
+    def remap(self, fix: Remap) -> None:
+        super().remap(fix)
+        self.supersedes = fix(self.supersedes)
 
 
 class AcceptanceCriterion(BaseModel):
@@ -132,6 +167,22 @@ class Feature(_Base):
     acceptance: list[AcceptanceCriterion] = []
     nfr: list[NonFunctional] = []
 
+    def claims(self) -> list[Claim]:
+        out = [self.story_claim]
+        if self.goal:
+            out.append(self.goal)
+        for ac in self.acceptance:
+            out.extend([*ac.given, ac.when, *ac.then])
+        out.extend(n.text for n in self.nfr)
+        return out
+
+    def remap(self, fix: Remap) -> None:
+        super().remap(fix)
+        self.actors = fix(self.actors)
+        self.rules = fix(self.rules)
+        for ac in self.acceptance:
+            ac.rules = fix(ac.rules)
+
 
 class TestCase(_Base):
     __test__ = False
@@ -146,6 +197,13 @@ class TestCase(_Base):
     expected: list[str] = []
     data: dict[str, str] = {}
 
+    def claims(self) -> list[Claim]:
+        return []
+
+    def remap(self, fix: Remap) -> None:
+        super().remap(fix)
+        self.covers = fix(self.covers)
+
 
 class Question(_Base):
     type: Literal["Q"] = "Q"
@@ -156,6 +214,13 @@ class Question(_Base):
     blocks: list[str] = []
     impact: str | None = None
     state: Literal["open", "answered", "dropped"] = "open"
+
+    def claims(self) -> list[Claim]:
+        return [self.question]
+
+    def remap(self, fix: Remap) -> None:
+        super().remap(fix)
+        self.blocks = fix(self.blocks)
 
 
 Item = Annotated[
@@ -169,41 +234,13 @@ class ExtractionResult(BaseModel):
 
 
 def iter_claims(item: Item) -> list[Claim]:
-    out: list[Claim] = []
-
-    def add(*cs: Claim | None) -> None:
-        out.extend(c for c in cs if c is not None)
-
-    if isinstance(item, Term):
-        add(item.definition, *item.examples)
-    elif isinstance(item, Actor):
-        add(item.description, *item.can, *item.cannot)
-    elif isinstance(item, Process):
-        for s in item.steps:
-            add(s.action, s.exception)
-    elif isinstance(item, Entity):
-        add(item.description, *item.attributes)
-        for t in item.transitions:
-            add(t.condition)
-    elif isinstance(item, Rule):
-        add(item.statement, *item.conditions, *item.exceptions)
-        for e in item.examples:
-            add(e.claim)
-    elif isinstance(item, Feature):
-        add(item.story_claim, item.goal)
-        for ac in item.acceptance:
-            add(*ac.given, ac.when, *ac.then)
-        for n in item.nfr:
-            add(n.text)
-    elif isinstance(item, Question):
-        add(item.question)
-    return out
+    return item.claims()
 
 
 def verify_claims(items: list[Item], segments: dict[str, Segment]) -> list[QuoteMatch]:
     results: list[QuoteMatch] = []
     for item in items:
-        for claim in iter_claims(item):
+        for claim in item.claims():
             seg = segments.get(claim.segment_id)
             res = QuoteMatch("none", 0.0) if seg is None else verify_quote(claim.quote, seg.text)
             claim.match = res.kind
@@ -212,7 +249,7 @@ def verify_claims(items: list[Item], segments: dict[str, Segment]) -> list[Quote
     return results
 
 
-def assign_ids(items: list[Item], allocator: IdAllocator) -> list[str]:
+def _key_map(items: list[Item], allocator: IdAllocator) -> dict[str, str]:
     keymap: dict[str, str] = {}
     for item in items:
         item.id = allocator.allocate(item.type, item.title)
@@ -221,33 +258,25 @@ def assign_ids(items: list[Item], allocator: IdAllocator) -> list[str]:
             for n, ac in enumerate(item.acceptance, start=1):
                 ac.id = allocator.ac_id(item.id, n)
                 keymap[f"{item.key}#{n}"] = ac.id
+    return keymap
 
+
+def assign_ids(items: list[Item], allocator: IdAllocator) -> list[str]:
+    keymap = _key_map(items, allocator)
+    known = set(keymap.values())
     unresolved: list[str] = []
 
     def fix(refs: list[str]) -> list[str]:
         out = []
-        for r in refs:
-            if r in keymap:
-                out.append(keymap[r])
-            elif r in keymap.values():
-                out.append(r)
-            else:
-                unresolved.append(r)
-                out.append(r)
+        for ref in refs:
+            if ref in keymap:
+                out.append(keymap[ref])
+                continue
+            if ref not in known:
+                unresolved.append(ref)
+            out.append(ref)
         return out
 
     for item in items:
-        item.related = fix(item.related)
-        item.open_questions = fix(item.open_questions)
-        if isinstance(item, Rule):
-            item.supersedes = fix(item.supersedes)
-        elif isinstance(item, Feature):
-            item.actors = fix(item.actors)
-            item.rules = fix(item.rules)
-            for ac in item.acceptance:
-                ac.rules = fix(ac.rules)
-        elif isinstance(item, TestCase):
-            item.covers = fix(item.covers)
-        elif isinstance(item, Question):
-            item.blocks = fix(item.blocks)
+        item.remap(fix)
     return unresolved

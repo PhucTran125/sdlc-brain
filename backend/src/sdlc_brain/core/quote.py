@@ -37,9 +37,8 @@ def _fuzzy_score(quote_tokens: list[str], seg_tokens: list[str]) -> float:
     if n == 0 or not seg_tokens:
         return 0.0
     best = 0.0
-    for size in {max(1, n - 1), n, n + 1}:
-        if size > len(seg_tokens):
-            size = len(seg_tokens)
+    for width in {max(1, n - 1), n, n + 1}:
+        size = min(width, len(seg_tokens))
         for start in range(0, len(seg_tokens) - size + 1):
             window = seg_tokens[start : start + size]
             ratio = SequenceMatcher(None, quote_tokens, window, autojunk=False).ratio()

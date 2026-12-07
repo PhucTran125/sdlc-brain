@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from .anthropic_adapter import AnthropicProvider
 from .base import LLMProvider
 from .errors import ConfigError, InvalidOutputError, LLMError
 from .fake import FakeProvider
 from .json_output import complete_model, extract_json
+from .openai_compatible import OpenAICompatibleProvider
 from .profile import LLMConfig, Profile, load_config
 from .schema import strict_schema
 from .types import Message, Request, Response, Usage
@@ -15,12 +17,8 @@ def build_provider(profile: Profile, config: LLMConfig | None = None) -> LLMProv
     if config is not None:
         config.check_policy(profile)
     if profile.adapter == "anthropic":
-        from .anthropic_adapter import AnthropicProvider
-
         return AnthropicProvider(profile)
     if profile.adapter == "openai_compatible":
-        from .openai_compatible import OpenAICompatibleProvider
-
         return OpenAICompatibleProvider(profile)
     raise ConfigError("adapter fake chỉ dùng trực tiếp trong test: FakeProvider(...)")
 

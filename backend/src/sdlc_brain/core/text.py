@@ -26,7 +26,7 @@ _QUOTE_MAP = str.maketrans(
         " ": " ",
     }
 )
-_ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿"))
+_ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
 _WS = re.compile(r"\s+")
 
 

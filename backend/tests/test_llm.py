@@ -13,6 +13,7 @@ from sdlc_brain.llm import (
     InvalidOutputError,
     LLMConfig,
     LLMError,
+    Message,
     Profile,
     Request,
     build_provider,
@@ -302,8 +303,6 @@ def test_anthropic_refusal_and_truncation_raise():
 
 def test_anthropic_followups_and_sdk_error_wrapped():
     p, m = anth()
-    from sdlc_brain.llm import Message
-
     p.complete(req(followups=[Message(role="assistant", text="a"), Message(role="user", text="b")]))
     assert [x["role"] for x in m.kwargs["messages"]] == ["user", "assistant", "user"]
 

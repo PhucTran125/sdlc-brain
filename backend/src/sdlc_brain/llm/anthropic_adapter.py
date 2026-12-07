@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 from typing import Any
 
+import anthropic
+
 from .base import LLMProvider
 from .errors import ConfigError, LLMError
 from .profile import Profile
@@ -25,7 +27,6 @@ class AnthropicProvider(LLMProvider):
         if client is not None:
             self._client = client
             return
-        import anthropic
 
         kwargs: dict[str, Any] = {"timeout": profile.limits.timeout_s}
         if profile.api_key_env:
