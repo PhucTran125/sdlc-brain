@@ -13,6 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 from ..db.session import get_engine
 from ..logging_setup import configure_logging
+from ..services.mr import HostFactory, default_hosts
 from ..services.providers import ProviderFactory, config_factory
 from ..settings import Settings, get_settings
 from ..store import LocalRawStore, RawStore
@@ -28,6 +29,7 @@ def create_app(
     engine: Engine | None = None,
     store: RawStore | None = None,
     providers: ProviderFactory | None = None,
+    hosts: HostFactory | None = None,
     sse_interval: float = 1.0,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -40,6 +42,7 @@ def create_app(
     app.state.store = store or LocalRawStore(settings.raw_store_dir)
     app.state.providers = providers
     app.state.sse_interval = sse_interval
+    app.state.hosts = hosts or default_hosts(settings)
     if providers is None:
         app.state.providers = _lazy_factory(settings, db_engine)
     problems.install(app)

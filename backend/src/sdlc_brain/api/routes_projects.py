@@ -19,7 +19,15 @@ from ..settings import Settings
 from ..store import RawStore
 from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, project_or_404
 from .problems import Problem
-from .schemas import ProjectIn, ProjectOut, RawOut, SubmissionIn, SubmissionOut
+from .schemas import (
+    GitIn,
+    ProjectGitOut,
+    ProjectIn,
+    ProjectOut,
+    RawOut,
+    SubmissionIn,
+    SubmissionOut,
+)
 
 router = APIRouter(prefix="/api", dependencies=[GuardDep])
 
@@ -37,6 +45,25 @@ def create_project(body: ProjectIn, session: SessionDep, user: UserDep) -> table
     session.add(
         tables.AuditEvent(
             actor=user, action="project.create", subject_type="project", subject_id=str(project.id)
+        )
+    )
+    return project
+
+
+@router.put("/projects/{project_id}/git", response_model=ProjectGitOut)
+def set_git(project_id: int, body: GitIn, session: SessionDep, user: UserDep) -> tables.Project:
+    project = project_or_404(session, project_id)
+    if body.git_host != "none" and not body.git_project:
+        raise Problem(422, "cần git_project khi bật Git host")
+    project.git_host = body.git_host
+    project.git_project = body.git_project
+    session.add(
+        tables.AuditEvent(
+            actor=user,
+            action="project.git",
+            subject_type="project",
+            subject_id=str(project.id),
+            detail={"git_host": body.git_host},
         )
     )
     return project

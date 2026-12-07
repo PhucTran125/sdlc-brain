@@ -11,8 +11,9 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..db import queue
-from ..db.models import Job
+from ..db.models import Job, Project, Submission
 from ..guard import GuardConfig, load_guard_config
+from ..services.mr import HostFactory, default_hosts, open_merge_request
 from ..services.process import process_submission, repair_submission
 from ..services.providers import ProviderFactory
 from ..settings import Settings
@@ -22,14 +23,25 @@ log = logging.getLogger("sdlc_brain.worker")
 Handler = Callable[[Session, Job], None]
 
 
-def handlers(settings: Settings, factory: ProviderFactory, cfg: GuardConfig) -> dict[str, Handler]:
+def handlers(
+    settings: Settings, factory: ProviderFactory, cfg: GuardConfig, hosts: HostFactory
+) -> dict[str, Handler]:
     def process(session: Session, job: Job) -> None:
-        process_submission(session, int(job.payload["submission_id"]), settings, factory, cfg)
+        process_submission(
+            session, int(job.payload["submission_id"]), settings, factory, cfg, hosts
+        )
 
     def repair(session: Session, job: Job) -> None:
-        repair_submission(session, int(job.payload["submission_id"]), settings, factory, cfg)
+        repair_submission(session, int(job.payload["submission_id"]), settings, factory, cfg, hosts)
 
-    return {"process": process, "repair": repair}
+    def open_mr(session: Session, job: Job) -> None:
+        sub = session.get(Submission, int(job.payload["submission_id"]))
+        project = session.get(Project, sub.project_id) if sub else None
+        open_merge_request(
+            session, int(job.payload["submission_id"]), hosts(project) if project else None
+        )
+
+    return {"process": process, "repair": repair, "mr": open_mr}
 
 
 def run_once(
@@ -39,12 +51,16 @@ def run_once(
     *,
     cfg: GuardConfig | None = None,
     worker_id: str | None = None,
+    hosts: HostFactory | None = None,
     extra: dict[str, Handler] | None = None,
 ) -> bool:
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
     me = worker_id or f"{socket.gethostname()}"
     guard_cfg = cfg or load_guard_config(settings.guard_config)
-    table = {**handlers(settings, factory, guard_cfg), **(extra or {})}
+    table = {
+        **handlers(settings, factory, guard_cfg, hosts or default_hosts(settings)),
+        **(extra or {}),
+    }
     with sessions() as session:
         job = queue.claim(session, me, settings.job_visibility_seconds)
         session.commit()

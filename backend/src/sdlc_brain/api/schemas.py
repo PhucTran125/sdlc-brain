@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,6 +22,17 @@ class ProjectOut(Out):
     name: str
     local_only: bool
     created_at: dt.datetime
+
+
+class GitIn(BaseModel):
+    git_host: Literal["gitlab", "github", "none"]
+    git_project: str | None = Field(default=None, max_length=300)
+
+
+class ProjectGitOut(Out):
+    id: int
+    git_host: str
+    git_project: str | None
 
 
 class RawOut(Out):

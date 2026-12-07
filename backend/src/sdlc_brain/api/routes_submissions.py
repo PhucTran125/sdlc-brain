@@ -13,6 +13,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..db import models as tables
+from ..db import queue
+from ..githost import GitHostError
+from ..services.mr import HostFactory, MergeRequestError, sync_review
 from ..services.submissions import SubmissionError, retry_submission, submit_answers
 from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, submission_or_404
 from .problems import Problem
@@ -152,6 +155,42 @@ def retry(submission_id: int, session: SessionDep, user: UserDep) -> tables.Subm
         return retry_submission(session, submission_id, user)
     except SubmissionError as exc:
         raise Problem(409, str(exc)) from exc
+
+
+@router.post("/{submission_id}/merge-request", status_code=202, response_model=SubmissionOut)
+def request_merge_request(
+    submission_id: int, session: SessionDep, user: UserDep
+) -> tables.Submission:
+    sub = submission_or_404(session, submission_id)
+    project = session.get(tables.Project, sub.project_id)
+    if sub.status not in {"passed", "warned"}:
+        raise Problem(409, f"bài nộp ở trạng thái {sub.status}, chưa mở MR được")
+    if project is None or project.git_host == "none":
+        raise Problem(409, "dự án chưa cấu hình Git host")
+    queue.enqueue(session, "mr", {"submission_id": sub.id})
+    session.add(
+        tables.AuditEvent(
+            actor=user,
+            action="mr.request",
+            subject_type="submission",
+            subject_id=str(sub.id),
+        )
+    )
+    return sub
+
+
+@router.post("/{submission_id}/sync-review", response_model=SubmissionOut)
+def sync(
+    submission_id: int, request: Request, session: SessionDep, user: UserDep
+) -> tables.Submission:
+    sub = submission_or_404(session, submission_id)
+    project = session.get(tables.Project, sub.project_id)
+    hosts: HostFactory = request.app.state.hosts
+    try:
+        sync_review(session, sub.id, hosts(project) if project else None)
+    except (MergeRequestError, GitHostError) as exc:
+        raise Problem(409, str(exc)) from exc
+    return sub
 
 
 @router.get("/{submission_id}/report", response_model=dict[str, str])

@@ -9,6 +9,7 @@ from sdlc_brain.api.auth import sign, verify
 from sdlc_brain.settings import Settings
 from sdlc_brain.worker import run_once
 
+from .fakehost import FakeHost
 from .scripts import SAMPLES, scripted
 
 NOTE = (SAMPLES / "intake.md").read_bytes()
@@ -141,3 +142,29 @@ def test_signed_session_expires_and_rejects_tamper():
     assert verify(token, "key", now=1000 + 10**6) is None
     assert verify(token[:-2] + "00", "key", now=1000) is None
     assert verify("không-hợp-lệ", "key") is None
+
+
+def test_merge_request_flow_through_api(env):
+    client, settings, factory, engine = env
+    host = FakeHost()
+    client.app.state.hosts = lambda project: host
+    pid = make_project(client)
+    rid = upload(client, pid).json()[0]["id"]
+    sub = submit(client, pid, [rid]).json()
+    run_once(engine, settings, factory)
+    assert client.post(f"/api/submissions/{sub['id']}/merge-request").status_code == 409
+    git = client.put(f"/api/projects/{pid}/git", json={"git_host": "gitlab", "git_project": "g/kb"})
+    assert git.status_code == 200
+    assert client.post(f"/api/submissions/{sub['id']}/merge-request").status_code == 202
+    run_once(engine, settings, factory, hosts=lambda project: host)
+    opened = client.get(f"/api/submissions/{sub['id']}").json()
+    assert opened["status"] == "mr_opened" and opened["mr_url"]
+    host.state = "merged"
+    assert client.post(f"/api/submissions/{sub['id']}/sync-review").json()["status"] == "merged"
+
+
+def test_git_config_requires_project_name(env):
+    client, *_ = env
+    pid = make_project(client)
+    resp = client.put(f"/api/projects/{pid}/git", json={"git_host": "github"})
+    assert resp.status_code == 422

@@ -8,11 +8,13 @@ from sqlalchemy.orm import Session
 from ..db import models as db
 from ..extract import Extractor
 from ..extract.repair import Answer
+from ..githost import GitHostError, ids_from_paths
 from ..guard import GuardConfig
 from ..llm import BudgetExceeded, LLMError, Meter
 from ..pipeline import Inputs, Previous, RunResult, run_rounds
 from ..settings import Settings
 from .ingest import load_segments
+from .mr import HostFactory
 from .persist import load_findings, load_items, persist_round
 from .providers import ProviderFactory, versions
 
@@ -64,6 +66,12 @@ def _fail(session: Session, sub_id: int, message: str) -> None:
         sub.error = message[:500]
 
 
+def _kb_ids(session: Session, sub: db.Submission, hosts: HostFactory | None) -> set[str]:
+    project = session.get(db.Project, sub.project_id)
+    host = hosts(project) if hosts and project else None
+    return ids_from_paths(host.list_files("kb")) if host else set()
+
+
 def _run(
     session: Session,
     sub: db.Submission,
@@ -71,17 +79,24 @@ def _run(
     factory: ProviderFactory,
     cfg: GuardConfig,
     previous: Previous | None,
+    hosts: HostFactory | None,
 ) -> None:
     raw_ids = _raw_ids(session, sub.id)
     segments, ranks = load_segments(session, raw_ids)
     meter = Meter(budget_usd=settings.budget_usd_per_submission)
     providers = factory(meter)
+    try:
+        existing = _kb_ids(session, sub, hosts)
+    except GitHostError as exc:
+        _fail(session, sub.id, f"không đọc được kho tri thức: {exc}")
+        return
     inputs = Inputs(
         segments,
         ranks,
         Extractor(providers.extractor),
         cfg,
         providers.guard,
+        existing,
         run_id=f"sub-{sub.id}",
         raws=sorted(ranks),
     )
@@ -109,16 +124,26 @@ def _run(
 
 
 def process_submission(
-    session: Session, sub_id: int, settings: Settings, factory: ProviderFactory, cfg: GuardConfig
+    session: Session,
+    sub_id: int,
+    settings: Settings,
+    factory: ProviderFactory,
+    cfg: GuardConfig,
+    hosts: HostFactory | None = None,
 ) -> None:
     sub = session.get(db.Submission, sub_id)
     if sub is None or sub.status not in {"queued", "received", "processing"}:
         return
-    _run(session, sub, settings, factory, cfg, None)
+    _run(session, sub, settings, factory, cfg, None, hosts)
 
 
 def repair_submission(
-    session: Session, sub_id: int, settings: Settings, factory: ProviderFactory, cfg: GuardConfig
+    session: Session,
+    sub_id: int,
+    settings: Settings,
+    factory: ProviderFactory,
+    cfg: GuardConfig,
+    hosts: HostFactory | None = None,
 ) -> None:
     sub = session.get(db.Submission, sub_id)
     if sub is None or sub.status not in {"queued", "processing"} or sub.round == 0:
@@ -128,4 +153,4 @@ def repair_submission(
         findings=load_findings(session, sub.id, sub.round),
         round_no=sub.round,
     )
-    _run(session, sub, settings, factory, cfg, previous)
+    _run(session, sub, settings, factory, cfg, previous, hosts)
