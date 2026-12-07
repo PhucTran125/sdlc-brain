@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     session_key: str | None = None
     budget_usd_per_submission: float = 5.0
     guard_needs_qualification: bool = True
+    demo_replay: str | None = None
+    allowed_origins: list[str] = []
     git_host: Literal["gitlab", "github", "none"] = "none"
     git_base_url: str | None = None
     git_credential_env: str = "KB_GIT_TOKEN"

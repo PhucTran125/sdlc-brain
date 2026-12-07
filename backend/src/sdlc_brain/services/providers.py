@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from sqlalchemy import Engine
 
@@ -12,6 +14,7 @@ from ..extract.prompts import PROMPT_VERSION
 from ..guard.llm_layer import GUARD_PROMPT_VERSION
 from ..llm import (
     CachedProvider,
+    FakeProvider,
     LLMProvider,
     Meter,
     MeteredProvider,
@@ -19,6 +22,7 @@ from ..llm import (
     load_config,
 )
 from ..llm.profile import Role
+from ..llm.replay import replay_provider
 from ..settings import Settings
 
 
@@ -36,7 +40,19 @@ def versions() -> tuple[str, str]:
     return PROMPT_VERSION, GUARD_PROMPT_VERSION
 
 
+def demo_factory(replay: str) -> ProviderFactory:
+    entries = replay_provider(Path(replay))
+    quiet = FakeProvider(lambda request: json.dumps({"findings": []}))
+
+    def make(meter: Meter) -> Providers:
+        return Providers(MeteredProvider(entries, meter), MeteredProvider(quiet, meter))
+
+    return make
+
+
 def config_factory(settings: Settings, engine: Engine) -> ProviderFactory:
+    if settings.demo_replay:
+        return demo_factory(settings.demo_replay)
     config = load_config(settings.llm_config)
     cache = PgCache(engine)
 

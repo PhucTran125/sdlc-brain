@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import time
+from urllib.parse import urlsplit
 
 from fastapi import Request
 
@@ -46,9 +47,21 @@ def current_user(request: Request) -> str:
     return user
 
 
+def _host(url: str) -> str:
+    return urlsplit(url).netloc.lower()
+
+
 def require_same_origin(request: Request) -> None:
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
     origin = request.headers.get("origin")
-    if origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
+    if not origin:
+        return
+    settings: Settings = request.app.state.settings
+    allowed = {request.headers.get("host", "").lower()}
+    forwarded = request.headers.get("x-forwarded-host")
+    if forwarded:
+        allowed.add(forwarded.lower())
+    allowed |= {_host(o) for o in settings.allowed_origins}
+    if _host(origin) not in allowed:
         raise Problem(403, "Origin không hợp lệ")
