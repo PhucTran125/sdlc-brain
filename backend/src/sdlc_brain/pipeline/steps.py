@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,15 +21,19 @@ from ..llm import LLMProvider, Usage
 
 
 @dataclass
-class RunResult:
+class Previous:
     items: list[Item]
-    outcome: ExtractionOutcome
     findings: list[Finding]
+    round_no: int
+
+
+@dataclass
+class RunResult(Previous):
+    outcome: ExtractionOutcome
     verdict: Verdict
     report: dict[str, Any]
     ba_report: str
     files: dict[str, str]
-    round_no: int = 1
     guard_usage: Usage = field(default_factory=Usage)
 
 
@@ -87,15 +92,15 @@ def evaluate(
     )
     files = {item_path(i): render_item(i, by_id) for i in items if i.id}
     return RunResult(
-        items,
-        outcome,
-        findings,
-        verdict,
-        report,
-        ba_markdown(report, findings),
-        files,
-        round_no,
-        guard_usage,
+        items=items,
+        findings=findings,
+        round_no=round_no,
+        outcome=outcome,
+        verdict=verdict,
+        report=report,
+        ba_report=ba_markdown(report, findings),
+        files=files,
+        guard_usage=guard_usage,
     )
 
 
@@ -112,7 +117,7 @@ def _mark_answered(items: list[Item], answers: list[Answer]) -> None:
             item.blocking = False
 
 
-def next_round(prev: RunResult, inputs: Inputs, answers: list[Answer] | None = None) -> RunResult:
+def next_round(prev: Previous, inputs: Inputs, answers: list[Answer] | None = None) -> RunResult:
     answers = answers or []
     pin_keys(prev.items)
     outcome = inputs.extractor.repair(
@@ -133,6 +138,22 @@ def can_self_repair(result: RunResult) -> bool:
     return any(f.severity == "blocker" and f.fix_by == "extractor" for f in result.findings)
 
 
+def run_rounds(
+    inputs: Inputs,
+    previous: Previous | None = None,
+    answers: list[Answer] | None = None,
+    on_round: Callable[[RunResult], None] | None = None,
+) -> RunResult:
+    result = next_round(previous, inputs, answers) if previous else first_round(inputs)
+    if on_round:
+        on_round(result)
+    while can_self_repair(result):
+        result = next_round(result, inputs)
+        if on_round:
+            on_round(result)
+    return result
+
+
 def run_pipeline(
     segments: list[Segment],
     ranks: dict[str, int],
@@ -145,7 +166,4 @@ def run_pipeline(
     raws: list[str] | None = None,
 ) -> RunResult:
     inputs = Inputs(segments, ranks, extractor, cfg, guard_llm, existing_ids or set(), run_id, raws)
-    result = first_round(inputs)
-    while can_self_repair(result):
-        result = next_round(result, inputs)
-    return result
+    return run_rounds(inputs)

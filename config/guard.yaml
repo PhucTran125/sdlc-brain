@@ -1,0 +1,7 @@
+max_rounds: 3
+warn_limit_per_feature: 10
+max_items_per_mr: 30
+max_acceptance_per_feature: 10
+severity: {}
+fix_by: {}
+disabled: []

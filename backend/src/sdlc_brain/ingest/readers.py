@@ -25,7 +25,7 @@ def read_bytes(
     start: int = 1,
     vision: LLMProvider | None = None,
 ) -> list[Segment]:
-    if kind in ("md", "txt"):
+    if kind in ("md", "txt", "note", "ba-answer"):
         return segment_text(name, data.decode("utf-8-sig"), start=start)
     if kind in ("json", "yaml"):
         return structured_segments(name, data.decode("utf-8-sig"), start)
