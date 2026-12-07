@@ -1,0 +1,51 @@
+# Cấu hình LLM theo vai trò. Khóa API chỉ khai tên biến môi trường, không ghi khóa vào file.
+# Không đặt api_key_env cho profile anthropic thì SDK tự dùng ANTHROPIC_API_KEY
+# hoặc phiên đăng nhập `ant auth login`.
+profiles:
+  claude-sonnet:
+    adapter: anthropic
+    model: claude-sonnet-5-5
+    data_leaves_premises: true
+    refusal_fallback: true      # chưa thử với server thật: tắt nếu lần gọi đầu bị 400
+    capabilities:
+      structured_output: native_schema
+      prompt_cache: explicit
+      context_tokens: 1000000
+      vision: true
+      sampling_params: false    # Sonnet 5.5 trả 400 nếu có temperature/top_p/top_k
+    limits: { max_concurrency: 4, timeout_s: 600 }
+
+  claude-opus:
+    adapter: anthropic
+    model: claude-opus-5-5
+    data_leaves_premises: true
+    refusal_fallback: true
+    capabilities:
+      structured_output: native_schema
+      prompt_cache: explicit
+      context_tokens: 1000000
+      vision: true
+      sampling_params: false
+    limits: { max_concurrency: 2, timeout_s: 900 }
+
+  # Ví dụ model local qua vLLM/Ollama (các con số chỉ minh họa, chưa kiểm cho tiếng Việt)
+  local-vllm:
+    adapter: openai_compatible
+    base_url: http://localhost:8000/v1
+    model: local-model
+    data_leaves_premises: false
+    capabilities:
+      structured_output: native_schema
+      prompt_cache: automatic_prefix
+      context_tokens: 32768
+      vision: false
+      sampling_params: true
+    limits: { max_concurrency: 2, timeout_s: 300 }
+
+roles:
+  extractor: claude-sonnet
+  guard_llm: claude-opus
+  light: claude-sonnet
+
+policy:
+  local_only: false   # true: từ chối mọi profile có data_leaves_premises = true

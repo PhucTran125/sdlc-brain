@@ -119,7 +119,7 @@ Mục đích: chứng minh đường đi sớm nhất, trước khi đầu tư h
   - Kiểm quote: `verify_quote(quote, segment_text) → exact | fuzzy(score) | none`. `exact` = chuỗi con sau chuẩn hóa; `fuzzy` = tỉ lệ khớp ≥ 0,9 (ngưỡng khởi điểm, cấu hình được) và luôn gắn cờ; còn lại `none`.
   - Sinh id: `RULE-0001…`, `AC-FEAT-0003-1`, cấp bởi code theo bộ đếm của kho, không bao giờ do LLM sinh.
   - Mô hình Pydantic cho 8 loại mục (khớp khuôn trong `kb-templates/`) và `ExtractionResult`.
-  - Render Markdown + YAML từ mô hình; round-trip: parse lại file đã render ra đúng mô hình.
+  - Render Markdown + YAML từ mô hình. Kiểm round-trip ở phần frontmatter (parse lại ra đúng giá trị); thân Markdown luôn sinh từ mô hình nên không parse ngược (guard đọc mô hình hoặc frontmatter, không đọc thân).
 - Đầu ra: gói `core` + test đơn vị.
 - Xong khi: test phủ các ca: tiếng Việt dấu tổ hợp so với dấu dựng sẵn, nháy cong, quote nằm vắt qua hai đoạn (bị từ chối), quote bịa, quote bị sửa một từ (rơi vào fuzzy hoặc none).
 
@@ -270,9 +270,16 @@ Test dùng LLM thật chỉ để đo, không để cổng CI, vì kết quả k
 3. Cấp khóa API Anthropic (qua biến môi trường của môi trường chạy, không qua chat) khi tới bước chạy thật ở B0.4.
 4. Xem lại cột "Mức" của 51 tiêu chí (blocker hay cảnh báo) trước tuần 3.
 
-## 11. Trạng thái code tại thời điểm viết
+## 11. Trạng thái code
 
-Ghi tại commit đầu của nhánh `develop`: có `docs/`, `kb-templates/` (template từ tài liệu Cổng 0). Phần code của B0.1–B0.3 được đẩy lên sau kế hoạch này; cập nhật mục này khi mỗi bước xong.
+| Bước | Trạng thái |
+|---|---|
+| B0.1 Khung dự án | Xong: `backend/` (uv, ruff, mypy, pytest), `Makefile`, CI GitHub Actions |
+| B0.2 Lõi thuần | Xong: chuẩn hóa NFC, tách đoạn md/txt, kiểm quote exact/fuzzy/none, cấp id, 8 loại mục, render, gán id và giải tham chiếu |
+| B0.3 Lớp provider LLM | Xong phần code và test bằng server giả: giao diện, profile/vai trò/`local_only`, `schema` phẳng, parse + sửa JSON, adapter `openai_compatible`, `anthropic`, `fake`. **Chưa gọi Claude thật** (cần khóa API); `refusal_fallback` bật mặc định theo khuyến nghị hiện hành của Anthropic nhưng chưa thử, tắt trong `config/llm.yaml` nếu lần gọi đầu bị 400 |
+| B0.4 Extractor | Chưa làm |
+| B0.5 Guard lớp máy | Chưa làm |
+| B0.6 `kb run` + bộ mẫu | Chưa làm |
 
 ## 12. Chỗ tài liệu thiết kế chưa nhất quán và cách xử lý
 
