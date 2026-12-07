@@ -35,7 +35,7 @@ def create_app(
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     configure_tracing(settings.otlp_endpoint)
-    app = FastAPI(title="SDLC Brain API", version="0.1.0")
+    app = FastAPI(title="SDLC Brain API", version="0.1.0", responses=problems.declared_errors())
     db_engine = engine or get_engine(settings.database_url)
     app.state.settings = settings
     app.state.sessions = sessionmaker(bind=db_engine, expire_on_commit=False)

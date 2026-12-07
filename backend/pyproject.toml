@@ -34,6 +34,8 @@ dev = [
   "pip-audit>=2.7",
   "mutmut>=3",
   "reportlab>=4",
+  "jsonschema>=4.23",
+  "types-jsonschema",
 ]
 
 [project.scripts]
@@ -51,7 +53,7 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.ruff]
-extend-exclude = ["migrations"]
+extend-exclude = ["migrations", "mutants"]
 line-length = 100
 target-version = "py312"
 
@@ -82,3 +84,18 @@ max-complexity = 10
 "src/sdlc_brain/extract/prompts.py" = ["E501"]
 "src/sdlc_brain/guard/llm_layer.py" = ["E501"]
 "src/sdlc_brain/extract/repair.py" = ["E501"]
+
+[tool.coverage.run]
+source = ["sdlc_brain"]
+branch = false
+
+[tool.coverage.report]
+fail_under = 60
+skip_empty = true
+
+[tool.mutmut]
+source_paths = ["src/sdlc_brain/core/quote.py"]
+pytest_add_cli_args_test_selection = ["tests/test_text_quote.py", "tests/test_quote_edges.py"]
+pytest_add_cli_args = ["-p", "no:cacheprovider"]
+debug = true
+also_copy = ["src/sdlc_brain", "samples", "config"]

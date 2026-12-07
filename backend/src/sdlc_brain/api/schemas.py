@@ -8,6 +8,21 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class FieldError(BaseModel):
+    field: str
+    message: str
+
+
+class ProblemDetails(BaseModel):
+    type: str
+    title: str
+    status: int
+    detail: str
+    instance: str
+    code: str | None = None
+    errors: list[FieldError] | None = None
+
+
 class Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

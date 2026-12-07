@@ -1,0 +1,37 @@
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (lint + format)
+        entry: bash -c 'cd backend && uv run ruff check . && uv run ruff format --check .'
+        language: system
+        pass_filenames: false
+        files: ^backend/
+      - id: mypy
+        name: mypy --strict
+        entry: bash -c 'cd backend && uv run mypy src'
+        language: system
+        pass_filenames: false
+        files: ^backend/
+      - id: web-lint
+        name: eslint + tsc
+        entry: bash -c 'cd frontend && npm run lint && npm run typecheck'
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: no-real-samples
+        name: không commit samples/real
+        entry: bash -c 'if git diff --cached --name-only | grep -q "^samples/real/"; then echo "samples/real chỉ giữ cục bộ"; exit 1; fi'
+        language: system
+        pass_filenames: false
+      - id: gitleaks
+        name: gitleaks (nếu đã cài)
+        entry: bash -c 'command -v gitleaks >/dev/null && gitleaks protect --staged --redact -v || echo "bỏ qua: chưa cài gitleaks (CI vẫn quét)"'
+        language: system
+        pass_filenames: false
+      - id: commit-msg
+        name: Conventional Commits
+        entry: python3 scripts/check_commit_msg.py
+        language: system
+        stages: [commit-msg]

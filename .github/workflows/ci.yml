@@ -3,11 +3,105 @@ on:
   push:
     branches: [develop, master]
   pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: sdlc
+          POSTGRES_PASSWORD: sdlc
+          POSTGRES_DB: sdlc_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sdlc" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      KB_TEST_DATABASE_URL: postgresql+psycopg://sdlc:sdlc@localhost:5432/sdlc_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: make install
-      - run: make check
+      - run: make lint type
+      - run: make cov
+      - name: Đặc tả OpenAPI phải khớp mã
+        run: |
+          cd backend && uv run python -m sdlc_brain.api.openapi
+          git diff --exit-code ../docs/openapi.json
+      - name: Mutation test cho kiểm quote
+        run: |
+          cd backend && uv run mutmut run
+          python3 - <<'PY'
+          import subprocess, re
+          out = subprocess.run(["uv", "run", "mutmut", "results"], capture_output=True, text=True).stdout
+          survived = len(re.findall(r"survived", out))
+          print("mutant còn sống:", survived)
+          raise SystemExit(0 if survived <= 8 else 1)
+          PY
+      - run: make eval-machine
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: make install
+      - run: cd frontend && npm ci
+      - run: make security
+      - name: Semgrep (OWASP Top 10, Python, TypeScript)
+        run: |
+          pipx install semgrep
+          semgrep --config p/python --config p/owasp-top-ten --config p/typescript --metrics=off --error backend/src frontend/src
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  frontend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: sdlc
+          POSTGRES_PASSWORD: sdlc
+          POSTGRES_DB: sdlc_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sdlc" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: make install
+      - run: cd frontend && npm ci
+      - run: cd frontend && npm run api:types && git diff --exit-code src/lib/schema.d.ts
+      - run: make web
+      - run: cd frontend && npx playwright install --with-deps chromium
+      - run: make e2e
+        env:
+          CI: "true"
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Conventional Commits
+        run: |
+          for sha in $(git rev-list origin/${{ github.base_ref }}..HEAD); do
+            git log -1 --format=%B "$sha" > /tmp/msg
+            python3 scripts/check_commit_msg.py /tmp/msg || exit 1
+          done

@@ -10,9 +10,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .schemas import FieldError, ProblemDetails
+
 log = logging.getLogger("sdlc_brain.api")
 MEDIA = "application/problem+json"
 TITLES = {
+    503: "Chưa sẵn sàng",
     400: "Yêu cầu không hợp lệ",
     401: "Chưa đăng nhập",
     403: "Không có quyền",
@@ -22,6 +25,20 @@ TITLES = {
     422: "Dữ liệu không hợp lệ",
     500: "Lỗi máy chủ",
 }
+
+
+ERROR_STATUSES = (400, 401, 403, 404, 409, 413, 422, 500, 503)
+
+
+def declared_errors() -> dict[int | str, dict[str, Any]]:
+    schema = {"$ref": "#/components/schemas/ProblemDetails"}
+    return {
+        status: {
+            "description": TITLES.get(status, "Lỗi"),
+            "content": {MEDIA: {"schema": schema}},
+        }
+        for status in ERROR_STATUSES
+    }
 
 
 class Problem(Exception):
@@ -44,7 +61,25 @@ def body(request: Request, status: int, detail: str, **extra: Any) -> JSONRespon
     return JSONResponse(payload, status_code=status, media_type=MEDIA)
 
 
+def with_problem_schema(app: FastAPI) -> None:
+    original = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        if app.openapi_schema is None:
+            spec = original()
+            schemas = spec.setdefault("components", {}).setdefault("schemas", {})
+            for model in (FieldError, ProblemDetails):
+                schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
+                schemas.update(schema.pop("$defs", {}))
+                schemas[model.__name__] = schema
+        return app.openapi_schema or {}
+
+    app.openapi = openapi  # type: ignore[method-assign]
+
+
 def install(app: FastAPI) -> None:
+    with_problem_schema(app)
+
     @app.exception_handler(Problem)
     async def on_problem(request: Request, exc: Problem) -> JSONResponse:
         return body(request, exc.status, exc.detail, **exc.extra)

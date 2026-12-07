@@ -11,3 +11,6 @@ node_modules/
 samples/real/
 out/
 data/
+mutants/
+backend/coverage.json
+.coverage
