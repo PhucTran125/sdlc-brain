@@ -19,6 +19,8 @@ class LLMProvider(ABC):
             return self._complete(request)
 
     def _check_sampling(self, request: Request) -> None:
+        if request.images and not self.profile.capabilities.vision:
+            raise ConfigError(f"profile {self.profile.name!r} không hỗ trợ ảnh (vision: false)")
         if request.temperature is not None and not self.profile.capabilities.sampling_params:
             raise ConfigError(
                 f"profile {self.profile.name!r} không hỗ trợ tham số lấy mẫu "

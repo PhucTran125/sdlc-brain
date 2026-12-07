@@ -1,20 +1,41 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from ..core.segment import Segment, segment_text
-from .rank import kind_of
-
-TEXT_KINDS = {"md", "txt", "yaml", "json"}
+from ..llm import LLMProvider
+from .docx import docx_to_markdown
+from .image import image_segments
+from .pdf import pdf_segments
+from .structured import structured_segments
+from .validate import MEDIA_TYPES
 
 
 class UnsupportedFile(ValueError):
     pass
 
 
-def read_segments(path: Path, *, name: str | None = None, start: int = 1) -> list[Segment]:
-    label = name or path.name
-    kind = kind_of(label)
-    if kind not in TEXT_KINDS:
-        raise UnsupportedFile(f"chưa hỗ trợ đọc loại file của {label}")
-    return segment_text(label, path.read_text(encoding="utf-8"), start=start)
+class NeedsVision(UnsupportedFile):
+    pass
+
+
+def read_bytes(
+    kind: str,
+    name: str,
+    data: bytes,
+    *,
+    start: int = 1,
+    vision: LLMProvider | None = None,
+) -> list[Segment]:
+    if kind in ("md", "txt"):
+        return segment_text(name, data.decode("utf-8-sig"), start=start)
+    if kind in ("json", "yaml"):
+        return structured_segments(name, data.decode("utf-8-sig"), start)
+    if kind == "docx":
+        return segment_text(name, docx_to_markdown(data), start=start)
+    if kind == "pdf":
+        return pdf_segments(name, data, start)
+    if kind == "image":
+        if vision is None:
+            raise NeedsVision("ảnh cần profile có vision để đọc")
+        media = MEDIA_TYPES.get("." + name.rsplit(".", 1)[-1].lower(), "image/png")
+        return image_segments(vision, name, data, media, start)
+    raise UnsupportedFile(f"chưa hỗ trợ loại {kind}")

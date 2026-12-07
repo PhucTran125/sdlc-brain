@@ -10,7 +10,7 @@ from pathlib import Path
 from .core.segment import Segment
 from .extract import Extractor
 from .guard import load_guard_config
-from .ingest import read_segments, source_rank
+from .ingest import kind_of, read_bytes, source_rank
 from .llm import LLMProvider, build_provider, load_config
 from .llm.cache import CachedProvider, FileCache
 from .llm.replay import replay_provider
@@ -41,7 +41,8 @@ def run(args: argparse.Namespace) -> int:
     ranks: dict[str, int] = {}
     for name in args.files:
         path = Path(name)
-        segs = read_segments(path, start=len(segments) + 1)
+        kind = kind_of(path.name) or "txt"
+        segs = read_bytes(kind, path.name, path.read_bytes(), start=len(segments) + 1)
         segments.extend(segs)
         ranks[path.name] = source_rank(path.name)
     result = run_pipeline(

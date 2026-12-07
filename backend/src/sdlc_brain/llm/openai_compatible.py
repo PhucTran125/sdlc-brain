@@ -36,6 +36,19 @@ class OpenAICompatibleProvider(LLMProvider):
             transport=transport,
         )
 
+    @staticmethod
+    def _user_content(text: str, request: Request) -> Any:
+        if not request.images:
+            return text
+        parts: list[dict[str, Any]] = [
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{img.media_type};base64,{img.data_b64}"},
+            }
+            for img in request.images
+        ]
+        return [*parts, {"type": "text", "text": text}]
+
     def _build_body(self, request: Request) -> dict[str, Any]:
         caps = self.profile.capabilities
         system = request.system
@@ -54,7 +67,7 @@ class OpenAICompatibleProvider(LLMProvider):
                 if caps.structured_output == "json_mode":
                     body["response_format"] = {"type": "json_object"}
                 user += _SCHEMA_HINT + json.dumps(request.schema_, ensure_ascii=False)
-        messages.append({"role": "user", "content": user})
+        messages.append({"role": "user", "content": self._user_content(user, request)})
         messages.extend({"role": m.role, "content": m.text} for m in request.followups)
         body["messages"] = messages
         if request.temperature is not None:

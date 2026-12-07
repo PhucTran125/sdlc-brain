@@ -11,7 +11,7 @@ from .json_output import complete_model, extract_json
 from .openai_compatible import OpenAICompatibleProvider
 from .profile import LLMConfig, Profile, load_config
 from .schema import strict_schema
-from .types import Message, Request, Response, Usage
+from .types import ImageInput, Message, Request, Response, Usage
 
 
 def build_provider(profile: Profile, config: LLMConfig | None = None) -> LLMProvider:
@@ -34,6 +34,7 @@ __all__ = [
     "InvalidOutputError",
     "LLMConfig",
     "LLMError",
+    "ImageInput",
     "LLMProvider",
     "Message",
     "Profile",

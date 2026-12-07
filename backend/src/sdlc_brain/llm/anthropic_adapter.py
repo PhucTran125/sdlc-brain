@@ -51,6 +51,13 @@ class AnthropicProvider(LLMProvider):
                     "cache_control": {"type": "ephemeral"},
                 }
             )
+        content.extend(
+            {
+                "type": "image",
+                "source": {"type": "base64", "media_type": img.media_type, "data": img.data_b64},
+            }
+            for img in request.images
+        )
         content.append({"type": "text", "text": request.user})
         messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
         messages.extend({"role": m.role, "content": m.text} for m in request.followups)

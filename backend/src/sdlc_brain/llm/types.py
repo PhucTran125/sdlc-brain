@@ -10,6 +10,11 @@ class Message(BaseModel):
     text: str
 
 
+class ImageInput(BaseModel):
+    media_type: str
+    data_b64: str
+
+
 class Request(BaseModel):
     system: str
     user: str
@@ -18,6 +23,7 @@ class Request(BaseModel):
     max_tokens: int = 16000
     followups: list[Message] = []
     temperature: float | None = None
+    images: list[ImageInput] = []
 
     model_config = {"populate_by_name": True}
 

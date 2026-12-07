@@ -26,9 +26,12 @@ class Segment(BaseModel):
     line_start: int
     line_end: int
     heading_path: list[str] = []
+    where: str | None = None
 
     @property
     def loc(self) -> str:
+        if self.where:
+            return self.where
         if self.line_start == self.line_end:
             return f"dòng {self.line_start}"
         return f"dòng {self.line_start}-{self.line_end}"

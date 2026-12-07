@@ -1,4 +1,14 @@
-from .rank import source_rank
-from .readers import read_segments
+from .rank import kind_of, source_rank
+from .readers import NeedsVision, UnsupportedFile, read_bytes
+from .validate import UploadRejected, ValidFile, validate_upload
 
-__all__ = ["read_segments", "source_rank"]
+__all__ = [
+    "NeedsVision",
+    "UnsupportedFile",
+    "UploadRejected",
+    "ValidFile",
+    "kind_of",
+    "read_bytes",
+    "source_rank",
+    "validate_upload",
+]
