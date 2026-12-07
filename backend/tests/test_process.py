@@ -147,3 +147,55 @@ def test_retry_only_for_error_status(db, setup):
     row.status = "error"
     retry_submission(db, sub.id, "ba1")
     assert row.status == "queued"
+
+
+def test_guard_runs_in_shadow_until_qualified(db, setup):
+    _, _, sub = setup
+    finding = {
+        "criterion": "T03",
+        "item": "",
+        "message": "thêm điều kiện",
+        "quote": "Đơn trên 5 triệu thì phải trưởng phòng duyệt",
+        "segment_id": "S-0008",
+        "quote_b": "",
+        "segment_b": "",
+        "confidence": "high",
+        "suggested_fix": "",
+    }
+    process_submission(db, sub.id, settings(), scripted(guard_findings=[finding]), GuardConfig())
+    db.commit()
+    row = db.get(tables.Submission, sub.id)
+    saved = db.execute(select(tables.Finding).where(tables.Finding.method == "llm")).scalars().all()
+    assert saved and all(f.demoted and f.severity == "warning" for f in saved)
+    assert row.status in {"passed", "warned"}
+
+
+def test_qualified_guard_can_block(db, setup):
+    _, _, sub = setup
+    finding = {
+        "criterion": "T03",
+        "item": "",
+        "message": "thêm điều kiện",
+        "quote": "Đơn trên 5 triệu thì phải trưởng phòng duyệt",
+        "segment_id": "S-0008",
+        "quote_b": "",
+        "segment_b": "",
+        "confidence": "high",
+        "suggested_fix": "",
+    }
+    db.add(
+        tables.LlmQualification(
+            profile="fake",
+            role="guard_llm",
+            prompt_version="guard-v1",
+            checklist_version="gate0-v1",
+            results={},
+            state="enabled",
+        )
+    )
+    db.commit()
+    process_submission(db, sub.id, settings(), scripted(guard_findings=[finding]), GuardConfig())
+    db.commit()
+    saved = db.execute(select(tables.Finding).where(tables.Finding.method == "llm")).scalars().all()
+    assert any(f.severity == "blocker" and not f.demoted for f in saved)
+    assert db.get(tables.Submission, sub.id).status in {"needs_ba", "escalated"}

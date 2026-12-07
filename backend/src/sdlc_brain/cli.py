@@ -8,8 +8,12 @@ import sys
 from pathlib import Path
 
 from .core.segment import Segment
+from .db.session import get_engine, session_scope
+from .evalset import evaluate, markdown
+from .evalset.qualify import record, state_for
 from .extract import Extractor
 from .guard import load_guard_config
+from .guard.llm_layer import GUARD_PROMPT_VERSION
 from .ingest import kind_of, read_bytes, source_rank
 from .llm import LLMProvider, build_provider, load_config
 from .llm.cache import CachedProvider, FileCache
@@ -62,6 +66,43 @@ def run(args: argparse.Namespace) -> int:
     return EXIT_BY_VERDICT[result.verdict]
 
 
+def _eval_provider(args: argparse.Namespace) -> LLMProvider | None:
+    if args.machine_only:
+        return None
+    if args.replay:
+        return replay_provider(Path(args.replay))
+    config = load_config(args.llm_config)
+    return build_provider(config.profile_for("guard_llm"), config)
+
+
+def run_eval(args: argparse.Namespace) -> int:
+    provider = _eval_provider(args)
+    report = evaluate(load_guard_config(args.guard_config), provider)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    name = (provider.profile.name if provider else "machine").replace("/", "_")
+    (out / f"eval-{name}.json").write_text(
+        json.dumps(report.summary(), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out / f"eval-{name}.md").write_text(markdown(report), encoding="utf-8")
+    print(markdown(report))
+    return 0
+
+
+def run_qualify(args: argparse.Namespace) -> int:
+    config = load_config(args.llm_config)
+    provider = build_provider(config.profile_for("guard_llm"), config)
+    report = evaluate(load_guard_config(args.guard_config), provider)
+    with session_scope(get_engine()) as session:
+        row = record(
+            session, provider.profile.name, "guard_llm", GUARD_PROMPT_VERSION, "gate0-v1", report
+        )
+        state = row.state
+    print(markdown(report))
+    print(f"Trạng thái thẩm định: {state_for(report)}")
+    return 0 if state == "enabled" else 4
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kb")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -73,6 +114,17 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd.add_argument("--replay", default=None)
     run_cmd.add_argument("--cache", default=None)
     run_cmd.set_defaults(handler=run)
+    eval_cmd = sub.add_parser("eval", help="đo guard trên bộ lỗi cài sẵn")
+    eval_cmd.add_argument("--out", default="out/eval")
+    eval_cmd.add_argument("--llm-config", default="config/llm.yaml")
+    eval_cmd.add_argument("--guard-config", default=None)
+    eval_cmd.add_argument("--replay", default=None)
+    eval_cmd.add_argument("--machine-only", action="store_true")
+    eval_cmd.set_defaults(handler=run_eval)
+    qualify_cmd = sub.add_parser("qualify", help="thẩm định model guard và ghi vào DB")
+    qualify_cmd.add_argument("--llm-config", default="config/llm.yaml")
+    qualify_cmd.add_argument("--guard-config", default=None)
+    qualify_cmd.set_defaults(handler=run_qualify)
     args = parser.parse_args(argv)
     return int(args.handler(args))
 

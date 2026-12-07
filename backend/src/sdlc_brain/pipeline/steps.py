@@ -47,6 +47,7 @@ class Inputs:
     existing_ids: set[str] = field(default_factory=set)
     run_id: str = "local"
     raws: list[str] | None = None
+    shadow_llm: bool = False
 
 
 def _guard(ctx: KbContext, inputs: Inputs) -> tuple[list[Finding], Usage]:
@@ -57,6 +58,8 @@ def _guard(ctx: KbContext, inputs: Inputs) -> tuple[list[Finding], Usage]:
     if inputs.guard_llm is None or fixable_by_extractor:
         return findings, Usage()
     found, usage = run_llm_guard(ctx, inputs.cfg, inputs.guard_llm, inputs.ranks)
+    if inputs.shadow_llm:
+        found = [f.model_copy(update={"severity": "warning", "demoted": True}) for f in found]
     return [*findings, *found], usage
 
 

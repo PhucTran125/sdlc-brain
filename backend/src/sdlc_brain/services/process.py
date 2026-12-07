@@ -6,11 +6,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import models as db
+from ..evalset.qualify import current_state
 from ..extract import Extractor
 from ..extract.repair import Answer
 from ..githost import GitHostError, ids_from_paths
 from ..guard import GuardConfig
-from ..llm import BudgetExceeded, LLMError, Meter
+from ..guard.llm_layer import GUARD_PROMPT_VERSION
+from ..llm import BudgetExceeded, LLMError, LLMProvider, Meter
 from ..pipeline import Inputs, Previous, RunResult, run_rounds
 from ..settings import Settings
 from .ingest import load_segments
@@ -72,6 +74,13 @@ def _kb_ids(session: Session, sub: db.Submission, hosts: HostFactory | None) -> 
     return ids_from_paths(host.list_files("kb")) if host else set()
 
 
+def _shadow(session: Session, guard: LLMProvider | None, settings: Settings) -> bool:
+    if guard is None or not settings.guard_needs_qualification:
+        return False
+    state = current_state(session, guard.profile.name, "guard_llm", GUARD_PROMPT_VERSION)
+    return state != "enabled"
+
+
 def _run(
     session: Session,
     sub: db.Submission,
@@ -99,6 +108,7 @@ def _run(
         existing,
         run_id=f"sub-{sub.id}",
         raws=sorted(ranks),
+        shadow_llm=_shadow(session, providers.guard, settings),
     )
     answers = _pending_answers(session, sub, previous) if previous else []
     guard_profile = providers.guard.profile if providers.guard else None
