@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .anthropic_adapter import AnthropicProvider
 from .base import LLMProvider
+from .cache import CachedProvider, FileCache, MemoryCache, ResultCache
 from .errors import ConfigError, InvalidOutputError, LLMError
 from .fake import FakeProvider
 from .json_output import complete_model, extract_json
@@ -24,6 +25,10 @@ def build_provider(profile: Profile, config: LLMConfig | None = None) -> LLMProv
 
 
 __all__ = [
+    "CachedProvider",
+    "FileCache",
+    "MemoryCache",
+    "ResultCache",
     "ConfigError",
     "FakeProvider",
     "InvalidOutputError",

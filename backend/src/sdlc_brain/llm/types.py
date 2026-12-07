@@ -42,3 +42,4 @@ class Response(BaseModel):
     usage: Usage = Usage()
     model: str = ""
     stop_reason: str | None = None
+    cached: bool = False

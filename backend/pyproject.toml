@@ -50,4 +50,5 @@ plugins = ["pydantic.mypy"]
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "PLR", "C90"]
+"tests/**" = ["S", "PLR", "C90", "E501"]
+"src/sdlc_brain/extract/prompts.py" = ["E501"]

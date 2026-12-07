@@ -15,7 +15,7 @@ from .errors import ConfigError
 _DROP = {"title", "default", "$defs"}
 
 
-def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
+def strict_schema(model: type[BaseModel], *, hide: frozenset[str] = frozenset()) -> dict[str, Any]:
     raw = model.model_json_schema()
     defs: dict[str, Any] = raw.get("$defs", {})
 
@@ -34,7 +34,7 @@ def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
             if k in _DROP:
                 continue
             if k == "properties":
-                out[k] = {pk: walk(pv, stack) for pk, pv in v.items()}
+                out[k] = {pk: walk(pv, stack) for pk, pv in v.items() if pk not in hide}
             else:
                 out[k] = walk(v, stack)
         if out.get("type") == "object":
