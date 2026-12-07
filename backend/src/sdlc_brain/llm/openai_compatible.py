@@ -40,7 +40,6 @@ class OpenAICompatibleProvider(LLMProvider):
         caps = self.profile.capabilities
         system = request.system
         if request.cache_prefix:
-            # Phần ổn định đứng đầu để prefix caching của server (nếu có) tận dụng được.
             system = f"{system}\n\n{request.cache_prefix}"
         messages: list[dict[str, str]] = [{"role": "system", "content": system}]
         user = request.user

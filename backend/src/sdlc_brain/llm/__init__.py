@@ -12,7 +12,6 @@ from .types import Message, Request, Response, Usage
 
 
 def build_provider(profile: Profile, config: LLMConfig | None = None) -> LLMProvider:
-    """Dựng provider từ profile; áp chính sách local_only nếu có `config`."""
     if config is not None:
         config.check_policy(profile)
     if profile.adapter == "anthropic":

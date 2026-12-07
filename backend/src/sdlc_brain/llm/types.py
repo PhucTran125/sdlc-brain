@@ -11,17 +11,6 @@ class Message(BaseModel):
 
 
 class Request(BaseModel):
-    """Yêu cầu trung lập với provider.
-
-    - system: chỉ dẫn vai trò (ổn định giữa các lần gọi).
-    - cache_prefix: phần dài, ổn định (template, checklist) đặt trước `user` để provider
-      có cache prefix thì tận dụng được.
-    - user: phần thay đổi theo tài liệu.
-    - schema_: JSON schema phẳng của đầu ra (None = văn bản tự do).
-    - followups: lượt trao đổi thêm (dùng khi gửi lại kèm lỗi).
-    - temperature: chỉ gửi khi profile khai sampling_params; nếu không thì báo lỗi cấu hình.
-    """
-
     system: str
     user: str
     cache_prefix: str = ""

@@ -33,7 +33,7 @@ def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
         for k, v in node.items():
             if k in _DROP:
                 continue
-            if k == "properties":  # tên trường có thể trùng "title"/"default": không được bỏ
+            if k == "properties":
                 out[k] = {pk: walk(pv, stack) for pk, pv in v.items()}
             else:
                 out[k] = walk(v, stack)

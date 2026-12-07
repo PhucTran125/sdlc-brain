@@ -33,9 +33,9 @@ class Profile(BaseModel):
     adapter: Literal["anthropic", "openai_compatible", "fake"]
     model: str
     base_url: str | None = None
-    api_key_env: str | None = None  # tên biến môi trường; không bao giờ lưu khóa thật
+    api_key_env: str | None = None
     data_leaves_premises: bool = True
-    refusal_fallback: bool = False  # chỉ adapter anthropic
+    refusal_fallback: bool = False
     capabilities: Capabilities = Capabilities()
     limits: Limits = Limits()
 
@@ -65,7 +65,6 @@ class LLMConfig(BaseModel):
         return self
 
     def profile_for(self, role: Role) -> Profile:
-        """Trả profile của vai trò, từ chối nếu vi phạm local_only."""
         if role not in self.roles:
             raise ConfigError(f"chưa gán profile cho vai trò {role}")
         return self.check_policy(self.profiles[self.roles[role]], role)
@@ -79,7 +78,6 @@ class LLMConfig(BaseModel):
         return profile
 
     def validate_all(self) -> None:
-        """Kiểm mọi vai trò đã gán; dùng khi khởi động để lỗi hiện sớm."""
         for role in self.roles:
             self.profile_for(role)
 

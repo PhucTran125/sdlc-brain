@@ -12,12 +12,6 @@ Responder = Callable[[Request], str]
 
 
 class FakeProvider(LLMProvider):
-    """Provider cho test và demo offline.
-
-    `responses`: danh sách chuỗi trả lần lượt, hoặc hàm nhận Request và trả chuỗi.
-    Ghi lại mọi Request vào `calls`.
-    """
-
     def __init__(
         self,
         responses: list[str] | Responder,

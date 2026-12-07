@@ -18,12 +18,10 @@ Confidence = Literal["high", "medium", "low"]
 
 
 class Claim(BaseModel):
-    """Một câu trong mục KB, gắn với đoạn nguồn và trích dẫn nguyên văn."""
-
     text: str
     segment_id: str
     quote: str
-    inferred: bool = False  # suy luận, không có trong nguồn: phải đánh dấu hoặc thành Q
+    inferred: bool = False
     match: Literal["exact", "fuzzy", "none", "too_short"] | None = None
     score: float | None = None
 
@@ -33,8 +31,8 @@ class Claim(BaseModel):
 
 
 class _Base(BaseModel):
-    key: str  # khóa cục bộ trong một lần trích xuất
-    id: str | None = None  # do code cấp
+    key: str
+    id: str | None = None
     title: str
     status: Literal["draft"] = "draft"
     owner: str | None = None
@@ -99,7 +97,7 @@ class Rule(_Base):
     exceptions: list[Claim] = []
     no_known_exceptions: bool = False
     examples: list[RuleExample] = []
-    effective_from: str | None = None  # ISO 8601
+    effective_from: str | None = None
     effective_to: str | None = None
     supersedes: list[str] = []
 
@@ -107,11 +105,11 @@ class Rule(_Base):
 class AcceptanceCriterion(BaseModel):
     id: str | None = None
     title: str
-    rules: list[str] = []  # key hoặc id của RULE
+    rules: list[str] = []
     given: list[Claim]
     when: Claim
     then: list[Claim]
-    negative: bool = False  # AC âm: lỗi, thiếu quyền, dữ liệu sai
+    negative: bool = False
 
 
 class NonFunctional(BaseModel):
@@ -136,9 +134,9 @@ class Feature(_Base):
 
 
 class TestCase(_Base):
-    __test__ = False  # không cho pytest nhầm là lớp test
+    __test__ = False
     type: Literal["TC"] = "TC"
-    covers: list[str]  # key hoặc id của AC
+    covers: list[str]
     kind: Literal["auto", "manual", "complex"] = "auto"
     level: Literal["unit", "api", "e2e", "manual"] = "api"
     technique: Literal["equivalence", "boundary", "negative", "state-transition"] = "equivalence"
@@ -171,7 +169,6 @@ class ExtractionResult(BaseModel):
 
 
 def iter_claims(item: Item) -> list[Claim]:
-    """Mọi Claim trong một mục, theo thứ tự xuất hiện."""
     out: list[Claim] = []
 
     def add(*cs: Claim | None) -> None:
@@ -204,10 +201,6 @@ def iter_claims(item: Item) -> list[Claim]:
 
 
 def verify_claims(items: list[Item], segments: dict[str, Segment]) -> list[QuoteMatch]:
-    """Kiểm quote của mọi Claim trong `items`, ghi `match`/`score` vào từng Claim.
-
-    Quote chỉ được tính khi nằm trong đúng đoạn mà Claim khai báo. Trả về danh sách kết quả.
-    """
     results: list[QuoteMatch] = []
     for item in items:
         for claim in iter_claims(item):
@@ -220,10 +213,6 @@ def verify_claims(items: list[Item], segments: dict[str, Segment]) -> list[Quote
 
 
 def assign_ids(items: list[Item], allocator: IdAllocator) -> list[str]:
-    """Cấp id cho mục và AC, rồi đổi mọi tham chiếu theo `key` sang id.
-
-    Trả về danh sách tham chiếu không giải được (để guard báo S04).
-    """
     keymap: dict[str, str] = {}
     for item in items:
         item.id = allocator.allocate(item.type, item.title)

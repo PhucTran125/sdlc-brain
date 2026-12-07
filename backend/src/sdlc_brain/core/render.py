@@ -66,7 +66,6 @@ _DIR = {
 
 
 def item_path(item: Item) -> str:
-    """Đường dẫn file trong kho, ví dụ kb/rules/RULE-0007.md."""
     assert item.id, "mục chưa có id"
     return f"kb/{_DIR[item.type]}/{item.id}.md"
 
@@ -237,7 +236,6 @@ def _body(item: Item, L: dict[str, str]) -> str:
 def render_item(
     item: Item, segments: dict[str, Segment], labels: dict[str, str] | None = None
 ) -> str:
-    """Trả về nội dung file Markdown (frontmatter YAML + thân)."""
     L = labels or LABELS_VI
     fm = yaml.safe_dump(
         _frontmatter(item, segments),
@@ -250,7 +248,6 @@ def render_item(
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
-    """Tách frontmatter YAML và thân từ nội dung file đã render."""
     if not text.startswith("---\n"):
         raise ValueError("thiếu frontmatter")
     end = text.find("\n---\n", 4)

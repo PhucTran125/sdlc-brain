@@ -14,8 +14,6 @@ _NUM_ID = re.compile(r"^(RULE|FEAT|TC|Q)-(\d+)$")
 
 
 class IdAllocator:
-    """Cấp id không trùng với `existing` (id đã có trong kho) và với id đã cấp."""
-
     def __init__(self, existing: Iterable[str] = ()) -> None:
         self._used: set[str] = set(existing)
         self._counters: dict[str, int] = {}
@@ -43,5 +41,4 @@ class IdAllocator:
 
     @staticmethod
     def ac_id(feat_id: str, index: int) -> str:
-        """AC-FEAT-0003-1 (index bắt đầu từ 1)."""
         return f"AC-{feat_id}-{index}"

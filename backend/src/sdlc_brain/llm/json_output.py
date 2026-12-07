@@ -22,7 +22,6 @@ _FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.S | re.I)
 
 
 def extract_json(text: str) -> Any:
-    """Bóc khối suy nghĩ, hàng rào ```json, rồi parse. Lỗi thì ném ValueError."""
     t = _THINK.sub("", text).strip()
     m = _FENCE.match(t)
     if m:
@@ -43,8 +42,6 @@ def complete_model[T: BaseModel](
     *,
     max_repairs: int = 2,
 ) -> tuple[T, Usage, int]:
-    """Gọi provider, parse và kiểm theo `model_cls`. Sai thì gửi lại kèm lỗi tối đa
-    `max_repairs` lần. Trả về (đối tượng, tổng usage, số lần sửa)."""
     req = request.model_copy(update={"schema_": request.schema_ or strict_schema(model_cls)})
     total = Usage()
     last_raw = ""

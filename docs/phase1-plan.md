@@ -48,6 +48,8 @@ Tran chưa trả lời các câu hỏi trong kế hoạch, nên giai đoạn 1 c
 
 ## 3. Kiến trúc và cấu trúc repo
 
+**Quy ước code (Tran, 07/12):** không viết comment cho biến và method; tên biến và hàm ngắn gọn nhưng nói rõ mục đích. Lý do thiết kế đi vào tài liệu (`docs/`) và tên gọi, không vào comment. Docstring đầu module được giữ để nêu ý đồ của cả module.
+
 ```
 sdlc-brain/
 ├── docs/                    # tài liệu (file này, ADR, hướng dẫn chạy)

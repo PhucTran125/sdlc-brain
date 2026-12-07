@@ -39,8 +39,6 @@ def _seg_id(n: int) -> str:
 
 
 def segment_text(raw: str, text: str, *, start: int = 1) -> list[Segment]:
-    """Tách `text` của file thô `raw` thành đoạn. `start` là số thứ tự id đầu tiên,
-    để nhiều file trong một lô không trùng id."""
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out: list[Segment] = []
     headings: list[tuple[int, str]] = []

@@ -36,12 +36,11 @@ def req(**kw):
     return Request(system="sys", user="usr", **kw)
 
 
-# ---- schema ----
 def test_strict_schema_flat_and_keeps_title_field():
     s = strict_schema(Rule)
     assert "$defs" not in s and "$ref" not in json.dumps(s)
     assert s["additionalProperties"] is False
-    assert "title" in s["properties"]  # trường tên "title" không bị bỏ
+    assert "title" in s["properties"]
     assert s["properties"]["statement"]["additionalProperties"] is False
 
 
@@ -59,7 +58,6 @@ def test_strict_schema_union_extraction_result_builds():
     assert s["type"] == "object"
 
 
-# ---- json_output ----
 def test_extract_json_variants():
     assert extract_json('{"a": 1}') == {"a": 1}
     assert extract_json('```json\n{"a": 1}\n```') == {"a": 1}
@@ -92,7 +90,6 @@ def test_complete_model_fails_after_two_repairs():
     assert ei.value.raw == "xấu" and len(p.calls) == 3
 
 
-# ---- profile / policy ----
 def test_sample_config_loads_and_roles_resolve():
     cfg = load_config(CONFIG)
     assert cfg.profile_for("extractor").model == "claude-sonnet-5-5"
@@ -141,7 +138,6 @@ def test_load_config_bad_file(tmp_path):
         load_config(f)
 
 
-# ---- openai_compatible ----
 def oa_profile(structured="native_schema", **kw):
     return Profile(
         name="local",
@@ -236,7 +232,6 @@ def test_openai_sends_bearer_from_env(monkeypatch):
     assert seen["auth"] == "Bearer s3cret"
 
 
-# ---- anthropic ----
 class FakeMessages:
     def __init__(self, msg):
         self.msg, self.kwargs = msg, None

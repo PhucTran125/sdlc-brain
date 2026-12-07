@@ -25,7 +25,7 @@ class AnthropicProvider(LLMProvider):
         if client is not None:
             self._client = client
             return
-        import anthropic  # nhập muộn để môi trường không dùng Claude không cần cài
+        import anthropic
 
         kwargs: dict[str, Any] = {"timeout": profile.limits.timeout_s}
         if profile.api_key_env:
@@ -35,7 +35,6 @@ class AnthropicProvider(LLMProvider):
             kwargs["api_key"] = key
         if profile.base_url:
             kwargs["base_url"] = profile.base_url
-        # Không đặt api_key_env: SDK tự tìm ANTHROPIC_API_KEY hoặc đăng nhập `ant auth login`.
         self._client = anthropic.Anthropic(**kwargs)
 
     def build_params(self, request: Request) -> dict[str, Any]:
