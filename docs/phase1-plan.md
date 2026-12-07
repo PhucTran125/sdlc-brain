@@ -233,6 +233,10 @@ Mỗi tiêu chí trong bảng quy tắc có thuộc tính `fix_by: extractor | b
 - Mọi lệnh ghi Git qua `GitHost` đi qua danh sách thư mục cho phép (`kb/`).
 - Dự án `local_only`: từ chối profile cloud ở tầng dựng provider, kiểm bằng test.
 
+### 6.6 Ưu tiên nguồn khi nhiều file nói cùng một điều
+
+Một lô thường có nhiều định dạng mô tả cùng một thứ (ví dụ OpenAPI và bản đặc tả md). Để không sinh mục trùng và để có luật phân xử khi mâu thuẫn, mỗi `raw_item` có `source_rank` theo loại: **JSON/OpenAPI/YAML có cấu trúc > md > docx/pdf > ảnh**; ghi chú dán và `ba-answer` luôn được xếp trên cùng cho phần nó trả lời (BA là người quyết). Dùng ở ba chỗ: (1) extractor nhận hạng của đoạn và khi hai đoạn cùng nói một thực thể/quy tắc thì lấy quote từ nguồn hạng cao hơn, nguồn còn lại ghi vào `related`; (2) bước khử trùng dùng hạng để chọn bản giữ lại; (3) guard K03/K04 và mâu thuẫn giữa hai nguồn khác hạng thành Q kèm cả hai quote, có đề xuất theo nguồn hạng cao, **không tự chọn**. Hạng chỉ là mặc định gợi ý, BA quyết khi có mâu thuẫn thật. Nguồn có cấu trúc (OpenAPI) cần ingest riêng ở B2.3: tách theo đường dẫn/schema thay vì theo dòng.
+
 ## 7. Chiến lược kiểm thử
 
 | Tầng | Công cụ | Chạy ở đâu |
@@ -271,6 +275,9 @@ Test dùng LLM thật chỉ để đo, không để cổng CI, vì kết quả k
 4. Xem lại cột "Mức" của 51 tiêu chí (blocker hay cảnh báo) trước tuần 3.
 
 ## 11. Trạng thái code
+
+Bộ mẫu thật IT-helpdesk (5 tệp + 7 ảnh, 5 mâu thuẫn cố ý, chưa có đáp án tay) được **giữ cục bộ** theo ý Tran: nằm ở `samples/real/it-helpdesk/` (đã `.gitignore`, không commit lên repo công khai). Thử nhanh bộ tách đoạn trên 4 tệp md cho 98/129/141/73 đoạn, không lỗi. Việc tiếp theo dùng bộ này: B0.6 (chạy `kb run`), B2.3 (ingest OpenAPI và ảnh), B3.4 (bộ cài lỗi từ 5 mâu thuẫn).
+
 
 | Bước | Trạng thái |
 |---|---|
