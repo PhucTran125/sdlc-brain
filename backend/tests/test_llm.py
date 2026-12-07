@@ -8,8 +8,10 @@ from pydantic import BaseModel
 
 from sdlc_brain.core.models import ExtractionResult, Rule
 from sdlc_brain.llm import (
+    CachedProvider,
     ConfigError,
     FakeProvider,
+    FileCache,
     InvalidOutputError,
     LLMConfig,
     LLMError,
@@ -318,3 +320,24 @@ def test_anthropic_temperature_rejected_by_default_profile():
     p, _ = anth()
     with pytest.raises(ConfigError):
         p.complete(req(temperature=0))
+
+
+def test_cached_provider_reuses_result_and_keys_on_inputs(tmp_path):
+
+    inner = FakeProvider(["một", "hai"])
+    cached = CachedProvider(inner, FileCache(tmp_path), version="v1")
+    first = cached.complete(req())
+    again = cached.complete(req())
+    other = cached.complete(Request(system="sys", user="khác"))
+    assert (first.text, again.text, other.text) == ("một", "một", "hai")
+    assert again.cached and again.usage.input_tokens == 0 and cached.hits == 1
+    assert len(inner.calls) == 2
+
+
+def test_cache_key_changes_with_version_and_model(tmp_path):
+
+    shared = FileCache(tmp_path)
+    CachedProvider(FakeProvider(["a"]), shared, version="v1").complete(req())
+    inner = FakeProvider(["b"])
+    assert CachedProvider(inner, shared, version="v2").complete(req()).text == "b"
+    assert len(inner.calls) == 1

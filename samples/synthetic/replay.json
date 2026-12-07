@@ -1,0 +1,237 @@
+[
+ {
+  "when": "Trích xuất các mục loại TERM.",
+  "response": {
+   "items": [
+    {
+     "key": "t1",
+     "title": "đơn nóng",
+     "definition": {
+      "text": "Đơn nóng là đơn cần giao trong 4 giờ",
+      "segment_id": "S-0006",
+      "quote": "\"đơn nóng\" là đơn cần giao trong 4 giờ"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "when": "Trích xuất các mục loại ACT.",
+  "response": {
+   "items": [
+    {
+     "key": "a1",
+     "title": "trưởng phòng",
+     "description": {
+      "text": "Trưởng phòng duyệt đơn giá trị cao",
+      "segment_id": "S-0003",
+      "quote": "Trưởng phòng là người duyệt đơn hàng giá trị cao"
+     }
+    },
+    {
+     "key": "a2",
+     "title": "nhân viên bán hàng",
+     "description": {
+      "text": "Nhân viên bán hàng tạo đơn hàng",
+      "segment_id": "S-0004",
+      "quote": "Nhân viên bán hàng là người tạo đơn hàng"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "when": "Trích xuất các mục loại ENT.",
+  "response": {
+   "items": []
+  }
+ },
+ {
+  "when": "Trích xuất các mục loại PROC.",
+  "response": {
+   "items": []
+  }
+ },
+ {
+  "when": "Trích xuất các mục loại RULE.",
+  "response": {
+   "items": [
+    {
+     "key": "r1",
+     "title": "Đơn trên 5 triệu cần trưởng phòng duyệt",
+     "statement": {
+      "text": "Đơn trên 5 triệu phải được trưởng phòng duyệt.",
+      "segment_id": "S-0008",
+      "quote": "Đơn trên 5 triệu thì phải trưởng phòng duyệt"
+     },
+     "no_known_exceptions": true,
+     "effective_from": "2026-01-01",
+     "open_questions": [
+      "q1"
+     ]
+    },
+    {
+     "key": "r2",
+     "title": "Nhân viên không tự duyệt đơn của mình",
+     "statement": {
+      "text": "Nhân viên bán hàng không được tự duyệt đơn của mình.",
+      "segment_id": "S-0010",
+      "quote": "Nhân viên bán hàng không được tự duyệt đơn của mình"
+     },
+     "no_known_exceptions": true,
+     "effective_from": "2026-01-01"
+    }
+   ]
+  }
+ },
+ {
+  "when": "Trích xuất các mục loại Q.",
+  "response": {
+   "items": [
+    {
+     "key": "q1",
+     "title": "Ngưỡng 5 triệu tính trước hay sau thuế",
+     "question": {
+      "text": "Ngưỡng 5 triệu tính trước hay sau thuế?",
+      "segment_id": "S-0011",
+      "quote": "\"trên 5 triệu\" tính trước hay sau thuế?"
+     },
+     "blocking": false,
+     "asked_to": "kế toán phía khách",
+     "blocks": [
+      "r1"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "when": "Trích xuất các mục loại FEAT.",
+  "response": {
+   "items": [
+    {
+     "key": "f1",
+     "title": "Duyệt đơn giá trị cao",
+     "role": "trưởng phòng",
+     "want": "duyệt đơn chờ duyệt",
+     "benefit": "đơn lớn không bị chậm",
+     "priority": "must",
+     "story_claim": {
+      "text": "Trưởng phòng duyệt được ngay trên điện thoại",
+      "segment_id": "S-0013",
+      "quote": "Trưởng phòng duyệt được ngay trên điện thoại"
+     },
+     "actors": [
+      "a1"
+     ],
+     "rules": [
+      "r1",
+      "r2"
+     ],
+     "acceptance": [
+      {
+       "title": "Duyệt thành công",
+       "rules": [
+        "r1"
+       ],
+       "given": [
+        {
+         "text": "Đơn 5.200.000 đ ở trạng thái chờ duyệt",
+         "segment_id": "S-0009",
+         "quote": "đơn 5.200.000 đ thì chuyển sang trạng thái chờ duyệt"
+        }
+       ],
+       "when": {
+        "text": "Trưởng phòng bấm Duyệt",
+        "segment_id": "S-0013",
+        "quote": "Trưởng phòng duyệt được ngay trên điện thoại"
+       },
+       "then": [
+        {
+         "text": "Đơn chuyển sang trạng thái chờ duyệt",
+         "segment_id": "S-0009",
+         "quote": "đơn 5.200.000 đ thì chuyển sang trạng thái chờ duyệt"
+        }
+       ]
+      },
+      {
+       "title": "Nhân viên không tự duyệt được",
+       "rules": [
+        "r2"
+       ],
+       "negative": true,
+       "given": [
+        {
+         "text": "Đơn do nhân viên bán hàng tạo",
+         "segment_id": "S-0010",
+         "quote": "Nhân viên bán hàng không được tự duyệt đơn của mình"
+        }
+       ],
+       "when": {
+        "text": "Nhân viên bấm Duyệt đơn của mình",
+        "segment_id": "S-0010",
+        "quote": "Nhân viên bán hàng không được tự duyệt đơn của mình"
+       },
+       "then": [
+        {
+         "text": "Hệ thống từ chối và trạng thái đơn không đổi",
+         "segment_id": "S-0010",
+         "quote": "Nhân viên bán hàng không được tự duyệt đơn của mình"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "when": "Trích xuất các mục loại TC.",
+  "response": {
+   "items": [
+    {
+     "key": "c1",
+     "title": "Duyệt đơn 5.200.000 đ",
+     "covers": [
+      "f1#1"
+     ],
+     "kind": "auto",
+     "level": "api",
+     "preconditions": [
+      "Có tài khoản trưởng phòng"
+     ],
+     "steps": [
+      "Mở đơn",
+      "Bấm Duyệt"
+     ],
+     "expected": [
+      "Đơn ở trạng thái đã duyệt"
+     ],
+     "data": {
+      "order_total": "5200000"
+     }
+    },
+    {
+     "key": "c2",
+     "title": "Nhân viên tự duyệt bị chặn",
+     "covers": [
+      "f1#2"
+     ],
+     "kind": "auto",
+     "technique": "negative",
+     "level": "api",
+     "preconditions": [
+      "Có tài khoản nhân viên"
+     ],
+     "steps": [
+      "Mở đơn của mình",
+      "Bấm Duyệt"
+     ],
+     "expected": [
+      "Hệ thống từ chối"
+     ]
+    }
+   ]
+  }
+ }
+]
