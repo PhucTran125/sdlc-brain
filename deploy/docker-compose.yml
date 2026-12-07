@@ -1,0 +1,55 @@
+name: sdlc-brain
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: sdlc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sdlc}
+      POSTGRES_DB: sdlc
+    volumes:
+      - dbdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sdlc -d sdlc"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  migrate:
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    command: ["alembic", "upgrade", "head"]
+    environment: &backend_env
+      KB_DATABASE_URL: postgresql+psycopg://sdlc:${POSTGRES_PASSWORD:-sdlc}@db:5432/sdlc
+      KB_DEMO_REPLAY: ${KB_DEMO_REPLAY-/app/samples/synthetic/replay.json}
+      KB_AUTH_MODE: ${KB_AUTH_MODE:-dev}
+      KB_SESSION_KEY: ${KB_SESSION_KEY:-}
+      KB_GIT_TOKEN: ${KB_GIT_TOKEN:-}
+      KB_GIT_BASE_URL: ${KB_GIT_BASE_URL:-}
+      KB_BUDGET_USD_PER_SUBMISSION: ${KB_BUDGET_USD_PER_SUBMISSION:-5}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      KB_OTLP_ENDPOINT: ${KB_OTLP_ENDPOINT:-}
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+  api:
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    environment: *backend_env
+    volumes: [rawdata:/data/raw]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:8000:8000"]
+  worker:
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    command: ["python", "-m", "sdlc_brain", "worker"]
+    environment: *backend_env
+    volumes: [rawdata:/data/raw]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  web:
+    build: { context: .., dockerfile: deploy/web.Dockerfile }
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  dbdata:
+  rawdata:

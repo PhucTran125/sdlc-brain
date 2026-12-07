@@ -286,9 +286,16 @@ Bộ mẫu thật IT-helpdesk (5 tệp + 7 ảnh, 5 mâu thuẫn cố ý, chưa 
 | B0.1 Khung dự án | Xong: `backend/` (uv, ruff, mypy, pytest), `Makefile`, CI GitHub Actions |
 | B0.2 Lõi thuần | Xong: chuẩn hóa NFC, tách đoạn md/txt, kiểm quote exact/fuzzy/none, cấp id, 8 loại mục, render, gán id và giải tham chiếu |
 | B0.3 Lớp provider LLM | Xong phần code và test bằng server giả: giao diện, profile/vai trò/`local_only`, `schema` phẳng, parse + sửa JSON, adapter `openai_compatible`, `anthropic`, `fake`. **Chưa gọi Claude thật** (cần khóa API); `refusal_fallback` bật mặc định theo khuyến nghị hiện hành của Anthropic nhưng chưa thử, tắt trong `config/llm.yaml` nếu lần gọi đầu bị 400 |
-| B0.4 Extractor | Chưa làm |
-| B0.5 Guard lớp máy | Chưa làm |
-| B0.6 `kb run` + bộ mẫu | Chưa làm |
+| B0.4 Extractor | Xong: chia đoạn theo ngữ cảnh, 3 pha, kiểm quote, khử trùng theo hạng nguồn, sửa có đích (ADR-0009) |
+| B0.5 Guard lớp máy | Xong: 29 quy tắc máy trong 38 tiêu chí (9 tiêu chí do LLM chấm), tiêu chí là dữ liệu, verdict, báo cáo JSON/md |
+| B0.6 `kb run` + bộ mẫu | Xong: `kb run`, `samples/synthetic` kèm replay; bộ thật giữ cục bộ |
+| B1 Lõi nâng cao | Xong: guard lớp LLM (quote kiểm bằng code, hạ cấp), vòng sửa tối đa 3 vòng, ngân sách, cache theo hash |
+| B2 Lưu trữ, ingest, hàng đợi | Xong: Postgres + Alembic, kho raw sha256, docx/pdf/YAML/JSON/OpenAPI/ảnh, kiểm upload (zip bomb, path traversal), hàng đợi SKIP LOCKED |
+| B3 API, worker, Git host | Xong: FastAPI (OpenAPI 3.1, RFC 9457, SSE), worker, GitLab + GitHub (test bằng server giả), mở MR do BA bấm (ADR-0010). **Chưa thử trên Git host thật** |
+| B3.5 Eval và thẩm định | Xong khung: bộ lỗi cài sẵn (25 lỗi máy, 8 lỗi LLM, 6 KB sạch), `kb eval`, `kb qualify`, chạy bóng (ADR-0011). **Số đo guard LLM bằng model thật: chưa có** |
+| B4 Giao diện | Xong: tiếp nhận, đối chiếu hai bên có highlight hai chiều, báo cáo guard, form trả lời Q, trạng thái MR, cấu hình Git; e2e Playwright + axe pass |
+| B5 Chất lượng và bảo mật | Xong khung: coverage 94% (lõi 98%), mutation quote 91,8%, bandit/pip-audit/npm audit sạch, test hợp đồng OpenAPI, pre-commit, CI. **Semgrep và gitleaks chỉ chạy được trong CI** (sandbox chặn semgrep.dev và tải gitleaks) |
+| B6 Đóng gói và tài liệu | Docker Compose, README, data-model, ba-guide, ops, ADR 0001-0013. **`docker compose up` chưa chạy** (không có Docker daemon); mới qua `docker compose config` |
 
 ## 12. Chỗ tài liệu thiết kế chưa nhất quán và cách xử lý
 

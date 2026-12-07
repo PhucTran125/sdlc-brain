@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from ..core.quote import verify_quote
 from ..core.render import render_item
-from ..extract.prompts import render_segments
+from ..extract.prompts import defang, render_segments
 from ..llm import LLMProvider, Request, Usage, complete_model
 from ..llm.schema import strict_schema
 from .config import GuardConfig
@@ -80,7 +80,7 @@ def _group_task(group: str) -> str:
 
 
 def _rendered(ctx: KbContext) -> str:
-    parts = [f"=== {i.id} ===\n{render_item(i, ctx.segments)}" for i in ctx.items if i.id]
+    parts = [f"=== {i.id} ===\n{defang(render_item(i, ctx.segments))}" for i in ctx.items if i.id]
     return "<ban_chuan_hoa>\n" + "\n".join(parts) + "\n</ban_chuan_hoa>"
 
 

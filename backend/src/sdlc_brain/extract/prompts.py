@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 
 from ..core.segment import Segment
@@ -45,12 +46,19 @@ GUIDES = {
 }
 
 
+FRAME_TAG = re.compile(r"<(\s*/?\s*(?:tai_lieu|ban_chuan_hoa))", re.IGNORECASE)
+
+
+def defang(text: str) -> str:
+    return FRAME_TAG.sub(lambda m: "＜" + m.group(1), text)
+
+
 def render_segments(segments: list[Segment], ranks: dict[str, int]) -> str:
     lines = []
     for seg in segments:
         where = " > ".join(seg.heading_path)
         rank = ranks.get(seg.raw, 3)
-        lines.append(f"[{seg.id}] (hạng {rank}; {seg.raw}; {where}) {seg.text}")
+        lines.append(f"[{seg.id}] (hạng {rank}; {seg.raw}; {where}) {defang(seg.text)}")
     return "<tai_lieu>\n" + "\n".join(lines) + "\n</tai_lieu>"
 
 

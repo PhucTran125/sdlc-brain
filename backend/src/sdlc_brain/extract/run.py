@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import partial
 
-from ..core.models import Item
+from ..core.models import Feature, Item
 from ..core.segment import Segment
 from ..guard.findings import Finding
 from ..llm import LLMProvider, Request, Usage, complete_model
@@ -54,6 +54,14 @@ def chunk_segments(segments: list[Segment], budget_chars: int) -> list[list[Segm
     if current:
         chunks.append(current)
     return chunks
+
+
+def clear_ids(items: list[Item]) -> None:
+    for item in items:
+        item.id = None
+        if isinstance(item, Feature):
+            for ac in item.acceptance:
+                ac.id = None
 
 
 def add_prefix(items: list[Item], prefix: str) -> None:
@@ -119,7 +127,9 @@ class Extractor:
         parsed, usage, repairs = complete_model(
             self.provider, request, model_cls, max_repairs=self.config.max_repairs
         )
-        return list(parsed.items), usage, repairs  # type: ignore[attr-defined]
+        items: list[Item] = list(parsed.items)  # type: ignore[attr-defined]
+        clear_ids(items)
+        return items, usage, repairs
 
     def repair(
         self,
