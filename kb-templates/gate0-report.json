@@ -1,0 +1,31 @@
+{
+  "report_version": "1.0",
+  "run_id": "V-2026-1206-001",
+  "verifier": { "model": "<khác họ model với extractor>", "ruleset": "gate0-v1" },
+  "target": { "commit": "<sha>", "branch": "kb-draft/RAW-2026-1203-01", "raw": ["raw/2026-12-03-intake-khach.md"] },
+  "round": 1,
+  "verdict": "FAIL",
+  "summary": { "blockers": 2, "warnings": 1, "items_checked": 14 },
+  "metrics": { "ac_with_tc_ratio": 0.75, "quotes_verified_ratio": 1.0, "open_blocking_q": 0 },
+  "findings": [
+    {
+      "id": "F-001", "criterion": "A08", "severity": "blocker", "method": "machine",
+      "item": "AC-FEAT-0003-2", "file": "kb/features/FEAT-0003.md", "line": 41,
+      "message": "AC chưa có TC nào covers",
+      "suggested_fix": "Thêm TC với covers: [AC-FEAT-0003-2]"
+    },
+    {
+      "id": "F-002", "criterion": "T03", "severity": "blocker", "method": "llm", "confidence": "high",
+      "item": "RULE-0007", "file": "kb/rules/RULE-0007.md", "line": 22,
+      "message": "Ngoại lệ không có trong nguồn",
+      "evidence": { "kb_quote": "Đơn của khách hàng hợp đồng khung: không cần duyệt", "found_in_file": true, "found_in_raw": false },
+      "suggested_fix": "Bỏ ngoại lệ hoặc tạo Q hỏi khách"
+    },
+    {
+      "id": "F-003", "criterion": "R04", "severity": "warning", "method": "llm", "confidence": "medium",
+      "item": "FEAT-0003", "file": "kb/features/FEAT-0003.md", "line": 18,
+      "message": "Động từ bị động, không rõ ai gửi thông báo",
+      "suggested_fix": "Nêu hệ thống hoặc vai trò gửi"
+    }
+  ]
+}
