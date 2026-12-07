@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .anthropic_adapter import AnthropicProvider
 from .base import LLMProvider
+from .budget import BudgetExceeded, Meter, MeteredProvider, cost_of
 from .cache import CachedProvider, FileCache, MemoryCache, ResultCache
 from .errors import ConfigError, InvalidOutputError, LLMError
 from .fake import FakeProvider
@@ -25,6 +26,10 @@ def build_provider(profile: Profile, config: LLMConfig | None = None) -> LLMProv
 
 
 __all__ = [
+    "BudgetExceeded",
+    "Meter",
+    "MeteredProvider",
+    "cost_of",
     "CachedProvider",
     "FileCache",
     "MemoryCache",

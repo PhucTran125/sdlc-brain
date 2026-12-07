@@ -28,6 +28,13 @@ class Limits(BaseModel):
     timeout_s: float = 300.0
 
 
+class Pricing(BaseModel):
+    input_per_mtok: float = 0.0
+    output_per_mtok: float = 0.0
+    cache_read_per_mtok: float = 0.0
+    cache_write_per_mtok: float = 0.0
+
+
 class Profile(BaseModel):
     name: str = ""
     adapter: Literal["anthropic", "openai_compatible", "fake"]
@@ -38,6 +45,7 @@ class Profile(BaseModel):
     refusal_fallback: bool = False
     capabilities: Capabilities = Capabilities()
     limits: Limits = Limits()
+    pricing: Pricing = Pricing()
 
     @model_validator(mode="after")
     def _check(self) -> Profile:

@@ -72,3 +72,4 @@ max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "PLR", "C90", "E501"]
 "src/sdlc_brain/extract/prompts.py" = ["E501"]
+"src/sdlc_brain/guard/llm_layer.py" = ["E501"]

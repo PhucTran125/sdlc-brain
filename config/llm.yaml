@@ -14,6 +14,7 @@ profiles:
       vision: true
       sampling_params: false    # Sonnet 5.5 trả 400 nếu có temperature/top_p/top_k
     limits: { max_concurrency: 4, timeout_s: 600 }
+    pricing: { input_per_mtok: 2.0, output_per_mtok: 10.0, cache_read_per_mtok: 0.10, cache_write_per_mtok: 2.5 }
 
   claude-opus:
     adapter: anthropic
@@ -27,6 +28,7 @@ profiles:
       vision: true
       sampling_params: false
     limits: { max_concurrency: 2, timeout_s: 900 }
+    pricing: { input_per_mtok: 4.0, output_per_mtok: 20.0, cache_read_per_mtok: 0.20, cache_write_per_mtok: 5.0 }
 
   # Ví dụ model local qua vLLM/Ollama (các con số chỉ minh họa, chưa kiểm cho tiếng Việt)
   local-vllm:
