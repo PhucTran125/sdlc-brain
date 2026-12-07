@@ -252,13 +252,23 @@ def verify_claims(items: list[Item], segments: dict[str, Segment]) -> list[Quote
 def _key_map(items: list[Item], allocator: IdAllocator) -> dict[str, str]:
     keymap: dict[str, str] = {}
     for item in items:
-        item.id = allocator.allocate(item.type, item.title)
+        if item.id is None:
+            item.id = allocator.allocate(item.type, item.title)
         keymap[item.key] = item.id
+        keymap[item.id] = item.id
         if isinstance(item, Feature):
             for n, ac in enumerate(item.acceptance, start=1):
-                ac.id = allocator.ac_id(item.id, n)
+                if ac.id is None:
+                    ac.id = allocator.ac_id(item.id, n)
                 keymap[f"{item.key}#{n}"] = ac.id
+                keymap[ac.id] = ac.id
     return keymap
+
+
+def pin_keys(items: list[Item]) -> None:
+    for item in items:
+        if item.id:
+            item.key = item.id
 
 
 def assign_ids(items: list[Item], allocator: IdAllocator) -> list[str]:

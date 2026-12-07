@@ -8,10 +8,12 @@ from functools import partial
 
 from ..core.models import Item
 from ..core.segment import Segment
+from ..guard.findings import Finding
 from ..llm import LLMProvider, Request, Usage, complete_model
 from .batches import PHASES, batch_model, batch_schema
 from .postprocess import Rejection, dedupe, sanitize
 from .prompts import PROMPT_VERSION, SYSTEM, render_context, render_segments, task_text
+from .repair import Answer, merge, plan_targets, repair_kinds, repair_task
 
 CHARS_PER_TOKEN = 3
 
@@ -103,10 +105,13 @@ class Extractor:
         return items
 
     def _call(self, kind: str, *, document: str, context: str) -> tuple[list[Item], Usage, int]:
+        return self._call_task(kind, document, task_text(kind, context))
+
+    def _call_task(self, kind: str, document: str, task: str) -> tuple[list[Item], Usage, int]:
         request = Request(
             system=SYSTEM,
             cache_prefix=document,
-            user=task_text(kind, context),
+            user=task,
             schema=batch_schema(kind),
             max_tokens=self.config.max_tokens,
         )
@@ -115,3 +120,29 @@ class Extractor:
             self.provider, request, model_cls, max_repairs=self.config.max_repairs
         )
         return list(parsed.items), usage, repairs  # type: ignore[attr-defined]
+
+    def repair(
+        self,
+        items: list[Item],
+        segments: list[Segment],
+        ranks: dict[str, int],
+        findings: list[Finding],
+        answers: list[Answer],
+    ) -> ExtractionOutcome:
+        outcome = ExtractionOutcome()
+        by_id = {s.id: s for s in segments}
+        plan = plan_targets(items, findings, [a.question_id for a in answers])
+        document = render_segments(segments, ranks)
+        current = list(items)
+        for kind in repair_kinds(plan):
+            known = [(i.key, i.type, i.title) for i in current]
+            task = repair_task(kind, plan[kind], current, answers, render_context(known))
+            batch, usage, repairs = self._call_task(kind, document, task)
+            outcome.usage = outcome.usage + usage
+            outcome.repairs += repairs
+            outcome.calls += 1
+            kept, rejected = sanitize(batch, by_id)
+            outcome.rejections.extend(rejected)
+            current = merge(current, kept)
+        outcome.items = current
+        return outcome

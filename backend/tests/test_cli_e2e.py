@@ -48,11 +48,12 @@ def test_cli_fails_on_broken_replay(tmp_path):
     replay = json.loads((SAMPLES / "replay.json").read_text(encoding="utf-8"))
     rule = next(e for e in replay if "loại RULE" in e["when"])
     rule["response"]["items"][0]["statement"]["quote"] = "khách hợp đồng khung không cần duyệt"
+    replay.append({"when": "lượt SỬA", "response": {"items": []}})
     broken = tmp_path / "broken.json"
     broken.write_text(json.dumps(replay, ensure_ascii=False), encoding="utf-8")
     code = main(
         ["run", str(SAMPLES / "intake.md"), "--replay", str(broken), "--out", str(tmp_path / "o")]
     )
-    assert code == 2
+    assert code == 3
     report = json.loads((tmp_path / "o" / "report.json").read_text(encoding="utf-8"))
-    assert report["verdict"] == "FAIL"
+    assert report["verdict"] == "ESCALATED"
