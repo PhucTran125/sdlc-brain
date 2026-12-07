@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from .errors import ConfigError
 
@@ -41,6 +41,7 @@ class Profile(BaseModel):
     model: str
     base_url: str | None = None
     api_key_env: str | None = None
+    api_key: str | None = Field(default=None, exclude=True, repr=False)
     data_leaves_premises: bool = True
     refusal_fallback: bool = False
     capabilities: Capabilities = Capabilities()

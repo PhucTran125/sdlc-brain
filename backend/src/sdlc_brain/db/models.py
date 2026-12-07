@@ -225,6 +225,42 @@ class LlmQualification(Base):
     at: Mapped[dt.datetime] = now_column()
 
 
+class LlmProfileRow(Base):
+    __tablename__ = "llm_profile"
+    name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    adapter: Mapped[str] = mapped_column(String(30))
+    model: Mapped[str] = mapped_column(String(200))
+    base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    api_key_sealed: Mapped[str | None] = mapped_column(Text, nullable=True)
+    key_hint: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    api_key_env: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    data_leaves_premises: Mapped[bool] = mapped_column(Boolean, default=True)
+    refusal_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
+    structured_output: Mapped[str] = mapped_column(String(20), default="none")
+    prompt_cache: Mapped[str] = mapped_column(String(20), default="none")
+    context_tokens: Mapped[int] = mapped_column(Integer, default=32768)
+    vision: Mapped[bool] = mapped_column(Boolean, default=False)
+    sampling_params: Mapped[bool] = mapped_column(Boolean, default=False)
+    max_concurrency: Mapped[int] = mapped_column(Integer, default=2)
+    timeout_s: Mapped[float] = mapped_column(Float, default=300.0)
+    input_per_mtok: Mapped[float] = mapped_column(Float, default=0.0)
+    output_per_mtok: Mapped[float] = mapped_column(Float, default=0.0)
+    cache_read_per_mtok: Mapped[float] = mapped_column(Float, default=0.0)
+    cache_write_per_mtok: Mapped[float] = mapped_column(Float, default=0.0)
+    updated_at: Mapped[dt.datetime] = now_column()
+
+
+class LlmSetting(Base):
+    __tablename__ = "llm_setting"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    extractor: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    guard_llm: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    light: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    local_only: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    updated_at: Mapped[dt.datetime] = now_column()
+
+
 class LlmCache(Base):
     __tablename__ = "llm_cache"
     key: Mapped[str] = mapped_column(String(64), primary_key=True)

@@ -29,7 +29,9 @@ class AnthropicProvider(LLMProvider):
             return
 
         kwargs: dict[str, Any] = {"timeout": profile.limits.timeout_s}
-        if profile.api_key_env:
+        if profile.api_key:
+            kwargs["api_key"] = profile.api_key
+        elif profile.api_key_env:
             key = os.environ.get(profile.api_key_env)
             if not key:
                 raise ConfigError(f"biến môi trường {profile.api_key_env} chưa được đặt")

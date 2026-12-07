@@ -23,10 +23,12 @@ class OpenAICompatibleProvider(LLMProvider):
     def __init__(self, profile: Profile, *, transport: httpx.BaseTransport | None = None) -> None:
         super().__init__(profile)
         headers = {"Content-Type": "application/json"}
-        if profile.api_key_env:
+        key = profile.api_key
+        if not key and profile.api_key_env:
             key = os.environ.get(profile.api_key_env)
             if not key:
                 raise ConfigError(f"biến môi trường {profile.api_key_env} chưa được đặt")
+        if key:
             headers["Authorization"] = f"Bearer {key}"
         assert profile.base_url
         self._client = httpx.Client(

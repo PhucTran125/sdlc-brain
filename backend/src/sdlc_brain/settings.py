@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     oauth_client_id: str | None = None
     oauth_client_secret: str | None = None
     session_key: str | None = None
+    secret_key: str | None = None
+    admins: list[str] = []
     budget_usd_per_submission: float = 5.0
     guard_needs_qualification: bool = True
     demo_replay: str | None = None
