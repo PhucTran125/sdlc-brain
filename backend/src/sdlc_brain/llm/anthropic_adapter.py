@@ -20,6 +20,8 @@ from .errors import ConfigError, LLMError
 from .profile import Profile
 from .types import Request, Response, Usage
 
+PING_TIMEOUT_S = 10.0
+
 
 class AnthropicProvider(LLMProvider):
     def __init__(self, profile: Profile, *, client: Any | None = None) -> None:
@@ -75,6 +77,12 @@ class AnthropicProvider(LLMProvider):
             params["betas"] = ["server-side-fallback-2026-07-01"]
             params["fallbacks"] = "default"
         return params
+
+    def ping(self) -> None:
+        try:
+            self._client.with_options(timeout=PING_TIMEOUT_S).models.list(limit=1)
+        except Exception as e:  # noqa: BLE001 - SDK có nhiều lớp lỗi; gói lại thành LLMError
+            raise LLMError(f"lỗi gọi Anthropic: {type(e).__name__}: {e}") from e
 
     def _complete(self, request: Request) -> Response:
         params = self.build_params(request)

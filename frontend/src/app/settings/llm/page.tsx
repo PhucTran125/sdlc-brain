@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Settings2 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useConnection } from "@/components/llm/Connection";
 import { ProfileEditor } from "@/components/llm/ProfileEditor";
 import { ProfileList } from "@/components/llm/ProfileList";
@@ -75,8 +75,12 @@ function Managed({ data, reload, onEdit }: Omit<BodyProps, "onImport">) {
 }
 
 export default function LlmSettingsPage() {
-  const { connect } = useConnection();
-  const { data, error: loadError, reload } = usePolled(fetchSettings, 4000);
+  const { connect, refresh } = useConnection();
+  const { data, error: loadError, reload: reloadSettings } = usePolled(fetchSettings, 4000);
+  const reload = useCallback(() => {
+    reloadSettings();
+    refresh();
+  }, [reloadSettings, refresh]);
   const [editor, setEditor] = useState<{ profile: LlmProfile | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 

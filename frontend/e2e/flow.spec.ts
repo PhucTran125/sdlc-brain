@@ -59,7 +59,7 @@ test("file sai định dạng bị từ chối rõ ràng", async ({ page }) => {
 test("cài đặt AI: chọn nguồn, lưu và kết nối, thanh trạng thái, giao diện tối vẫn đạt trợ năng", async ({ page }) => {
   await page.goto("/settings/llm");
   await expect(page.getByRole("heading", { name: "Cài đặt AI" })).toBeVisible();
-  await expect(page.getByText("chế độ demo")).toBeVisible();
+  await expect(page.getByText("chế độ demo", { exact: true })).toBeVisible();
   await expect(page.getByText("Chưa có AI nào của bạn")).toBeVisible();
   await expectAccessible(page, "cài đặt AI (chưa có AI)");
 
@@ -73,10 +73,17 @@ test("cài đặt AI: chọn nguồn, lưu và kết nối, thanh trạng thái,
   await dialog.getByRole("button", { name: "Lưu và kết nối" }).click();
 
   await expect(page.getByRole("region", { name: "Profile ollama-qwen3-14b" })).toBeVisible();
-  const bar = page.getByText(/Kết nối “ollama-qwen3-14b” thất bại|Đang kết nối tới agent/);
-  await expect(bar).toBeVisible();
+  const attempt = page.getByText(/Kết nối “ollama-qwen3-14b” thất bại/);
+  await expect(attempt).toBeVisible();
+  await page.getByRole("button", { name: "Đóng thông báo kết nối" }).click();
+  await expect(attempt).toHaveCount(0);
+  const bar = page.locator("[data-state]");
+  await expect(bar).toHaveAttribute("data-state", "demo");
+  await expect(bar).toContainText("Chế độ demo");
   await expect(page.getByText("Chạy local").first()).toBeVisible();
   await expect(page.getByText("extractor").first()).toBeVisible();
+  await page.goto("/");
+  await expect(page.locator("[data-state]")).toHaveAttribute("data-state", "demo");
 
   await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -84,4 +91,29 @@ test("cài đặt AI: chọn nguồn, lưu và kết nối, thanh trạng thái,
   await expectAccessible(page, "cài đặt AI (tối)");
   await page.goto("/");
   await expectAccessible(page, "trang dự án (tối)");
+});
+
+test("thanh trạng thái luôn hiện: xanh khi agent kết nối, đỏ khi mất kết nối, đạt trợ năng", async ({ page }) => {
+  const agent = { profile: "claude", model: "claude-sonnet-5-5", roles: ["extractor", "guard_llm"], error: null, latency_ms: 30 };
+  let state: "connected" | "failed" = "connected";
+  await page.route("**/api/llm/status", (route) =>
+    route.fulfill({
+      json: { demo_mode: false, agents: [{ ...agent, state, error: state === "failed" ? "HTTP 503 từ máy chủ AI" : null }] },
+    }),
+  );
+  await page.goto("/");
+  const bar = page.locator("[data-state]");
+  await expect(bar).toHaveAttribute("data-state", "connected");
+  await expect(bar).toContainText("Đã kết nối: claude (claude-sonnet-5-5)");
+  await expect(page.getByRole("button", { name: "Đóng thông báo kết nối" })).toHaveCount(0);
+  await expectAccessible(page, "thanh kết nối xanh");
+
+  state = "failed";
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(bar).toHaveAttribute("data-state", "failed");
+  await expect(bar).toContainText("HTTP 503 từ máy chủ AI");
+  await expect(page.getByRole("alert").filter({ hasText: "Mất kết nối agent" })).toBeVisible();
+  await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+  await page.waitForTimeout(400);
+  await expectAccessible(page, "thanh kết nối đỏ (tối)");
 });

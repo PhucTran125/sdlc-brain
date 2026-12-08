@@ -64,7 +64,7 @@ Mở **Cài đặt AI** (http://localhost:3000/settings/llm) → **Thêm AI củ
 | LM Studio (máy bạn) | Tải model, bật Start Server ở mục Developer, nhập tên model. Không cần khóa |
 | Khác (vLLM, gateway) | Địa chỉ máy chủ kết thúc `/v1`, tên model, khóa nếu có |
 
-Địa chỉ máy chủ được điền sẵn; khi app chạy trong Docker/OrbStack, form tự dùng `host.docker.internal` thay cho `localhost` để gọi AI trên máy bạn (nếu Ollama không nhận kết nối từ container, chạy Ollama với `OLLAMA_HOST=0.0.0.0`). Bấm **Lưu và kết nối**: thanh trạng thái hiện đầu trang cho tới khi có kết quả. Muốn lưu khóa API trong app cần đặt `KB_SECRET_KEY` (≥ 32 ký tự); không thì dùng tên biến môi trường trong Tùy chọn nâng cao. Phần nâng cao (khả năng model, đơn giá) đã tự điền theo nguồn.
+Địa chỉ máy chủ được điền sẵn; khi app chạy trong Docker/OrbStack, form tự dùng `host.docker.internal` thay cho `localhost` để gọi AI trên máy bạn (nếu Ollama không nhận kết nối từ container, chạy Ollama với `OLLAMA_HOST=0.0.0.0`). Bấm **Lưu và kết nối**: thanh trạng thái ở đầu mọi trang luôn hiện: xanh "Đã kết nối: <model>" khi agent (extractor, guard) trả lời, đỏ "Mất kết nối agent ..." kèm lỗi khi không gọi được, vàng khi chạy demo hoặc chưa gán agent. Thanh tự kiểm tra lại mỗi 30 giây bằng `GET /api/llm/status` (gọi nhẹ `/models`, không tốn token). Muốn lưu khóa API trong app cần đặt `KB_SECRET_KEY` (≥ 32 ký tự); không thì dùng tên biến môi trường trong Tùy chọn nâng cao. Phần nâng cao (khả năng model, đơn giá) đã tự điền theo nguồn.
 
 Rồi tắt chế độ demo: xóa dòng `KB_DEMO_REPLAY` trong `backend/.env`, hoặc đặt `KB_DEMO_REPLAY=` (rỗng) trong `deploy/.env`, khởi động lại api và worker.
 

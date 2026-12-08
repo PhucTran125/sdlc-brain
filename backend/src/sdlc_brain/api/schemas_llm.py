@@ -101,3 +101,17 @@ class TestOut(BaseModel):
     structured_ok: bool | None
     model: str | None
     error: str | None
+
+
+class AgentStatusOut(BaseModel):
+    profile: str
+    model: str
+    roles: list[str]
+    state: Literal["connected", "failed"]
+    error: str | None
+    latency_ms: int
+
+
+class StatusOut(BaseModel):
+    demo_mode: bool
+    agents: list[AgentStatusOut]

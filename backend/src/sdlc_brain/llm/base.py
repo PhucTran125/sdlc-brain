@@ -27,5 +27,8 @@ class LLMProvider(ABC):
                 "(sampling_params: false) nhưng yêu cầu có temperature"
             )
 
+    def ping(self) -> None:
+        self.complete(Request(system="Kiểm tra kết nối.", user="ok", max_tokens=2048))
+
     @abstractmethod
     def _complete(self, request: Request) -> Response: ...

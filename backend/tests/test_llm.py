@@ -341,3 +341,73 @@ def test_cache_key_changes_with_version_and_model(tmp_path):
     inner = FakeProvider(["b"])
     assert CachedProvider(inner, shared, version="v2").complete(req()).text == "b"
     assert len(inner.calls) == 1
+
+
+def test_openai_ping_uses_models_endpoint_and_maps_failures():
+    calls = []
+
+    def handler(request: httpx.Request):
+        calls.append(request.url.path)
+        return httpx.Response(200, json={"data": []})
+
+    OpenAICompatibleProvider(oa_profile(), transport=mock_transport(handler)).ping()
+    assert calls == ["/v1/models"]
+    denied = OpenAICompatibleProvider(
+        oa_profile(), transport=mock_transport(lambda r: httpx.Response(401))
+    )
+    with pytest.raises(LLMError, match="khóa API bị từ chối"):
+        denied.ping()
+    broken = OpenAICompatibleProvider(
+        oa_profile(), transport=mock_transport(lambda r: httpx.Response(503))
+    )
+    with pytest.raises(LLMError, match="HTTP 503"):
+        broken.ping()
+
+
+def test_openai_ping_falls_back_to_completion_when_models_missing():
+    seen = []
+
+    def handler(request: httpx.Request):
+        seen.append(request.url.path)
+        if request.url.path.endswith("/models"):
+            return httpx.Response(404)
+        return httpx.Response(200, json=ok_body("ok"))
+
+    OpenAICompatibleProvider(oa_profile(), transport=mock_transport(handler)).ping()
+    assert seen == ["/v1/models", "/v1/chat/completions"]
+
+
+def test_openai_ping_connection_error_is_llm_error():
+    def handler(request: httpx.Request):
+        raise httpx.ConnectError("refused")
+
+    with pytest.raises(LLMError, match="lỗi kết nối"):
+        OpenAICompatibleProvider(oa_profile(), transport=mock_transport(handler)).ping()
+
+
+def test_anthropic_ping_lists_models_and_wraps_errors():
+    state = {"fail": False, "timeout": None}
+
+    class Models:
+        def list(self, **kw):
+            if state["fail"]:
+                raise RuntimeError("401 bad key")
+            return []
+
+    class Client:
+        def with_options(self, **kw):
+            state["timeout"] = kw.get("timeout")
+            return SimpleNamespace(models=Models())
+
+    prof = Profile(
+        name="c",
+        adapter="anthropic",
+        model="claude-sonnet-5-5",
+        capabilities={"structured_output": "native_schema"},
+    )
+    p = AnthropicProvider(prof, client=Client())
+    p.ping()
+    assert state["timeout"]
+    state["fail"] = True
+    with pytest.raises(LLMError, match="401 bad key"):
+        p.ping()

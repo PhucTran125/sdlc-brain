@@ -15,6 +15,7 @@ from sqlalchemy.orm import sessionmaker
 from ..db.session import get_engine
 from ..llm import build_provider
 from ..logging_setup import configure_logging
+from ..services.llm_status import StatusCache
 from ..services.mr import HostFactory, default_hosts
 from ..services.providers import ProviderFactory, config_factory
 from ..services.qualify import Builder
@@ -53,6 +54,7 @@ def create_app(
     app.state.build_provider = build
     app.state.oauth_transport = oauth_transport
     app.state.limiter = limiter or Limiter()
+    app.state.status_cache = StatusCache()
     app.state.sse_interval = sse_interval
     app.state.hosts = hosts or default_hosts(settings)
     if providers is None:

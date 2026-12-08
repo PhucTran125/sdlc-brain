@@ -27,11 +27,11 @@ function KeyPill({ profile }: { profile: LlmProfile }) {
 }
 
 function ProfileCard({ profile, roles, canEdit, onEdit, onChanged }: Props & { profile: LlmProfile }) {
-  const { connect, phase } = useConnection();
+  const { connect, probe } = useConnection();
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const used = Object.entries(roles).filter(([, name]) => name === profile.name).map(([role]) => role);
-  const connecting = phase.kind === "connecting";
+  const connecting = probe.kind === "connecting";
 
   async function remove() {
     if (!window.confirm(`Xóa profile ${profile.name}?`)) return;

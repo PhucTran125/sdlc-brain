@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -16,6 +17,7 @@ from ..llm import LLMError, complete_model
 from ..llm import Request as LlmRequest
 from ..llm.schema import strict_schema
 from ..services import llm_settings as svc
+from ..services.llm_status import agent_statuses
 from ..services.qualify import Builder
 from ..settings import Settings
 from ..vault import VaultError
@@ -24,16 +26,25 @@ from .deps import GuardDep, SessionDep, SettingsDep, UserDep
 from .problems import Problem
 from .ratelimit import WriteLimit, limit
 from .schemas_llm import (
+    AgentStatusOut,
     LlmSettingsOut,
     ProfileCreate,
     ProfileIn,
     ProfileOut,
     QualificationOut,
     RolesIn,
+    StatusOut,
     TestOut,
 )
 
-router = APIRouter(prefix="/api/llm", dependencies=[GuardDep, WriteLimit])
+
+def forget_status(request: Request) -> Iterator[None]:
+    yield
+    if request.method != "GET":
+        request.app.state.status_cache.clear()
+
+
+router = APIRouter(prefix="/api/llm", dependencies=[GuardDep, WriteLimit, Depends(forget_status)])
 
 
 def admin_only(settings: SettingsDep, user: UserDep) -> str:
@@ -117,6 +128,21 @@ def read_settings(session: SessionDep, settings: SettingsDep, user: UserDep) -> 
         return _snapshot(session, settings, user)
     except LLMError as exc:
         raise Problem(500, f"cấu hình LLM lỗi: {exc}") from exc
+
+
+@router.get("/status", response_model=StatusOut)
+def read_status(
+    request: Request, session: SessionDep, settings: SettingsDep, user: UserDep
+) -> StatusOut:
+    if bool(settings.demo_replay):
+        return StatusOut(demo_mode=True, agents=[])
+    try:
+        found = agent_statuses(
+            session, settings, request.app.state.build_provider, request.app.state.status_cache
+        )
+    except LLMError as exc:
+        raise Problem(500, f"cấu hình LLM lỗi: {exc}") from exc
+    return StatusOut(demo_mode=False, agents=[AgentStatusOut(**vars(a)) for a in found])
 
 
 def _store(
@@ -239,7 +265,7 @@ def test_profile(
         secret = profile.api_key
         provider = build(profile, config)
         reply = provider.complete(
-            LlmRequest(system="Bạn là bộ kiểm tra kết nối.", user="Trả lời: ok", max_tokens=32)
+            LlmRequest(system="Bạn là bộ kiểm tra kết nối.", user="Trả lời: ok", max_tokens=2048)
         )
     except (LLMError, VaultError) as exc:
         return TestOut(
@@ -260,7 +286,7 @@ def test_profile(
                     system="Trả về JSON.",
                     user='Trả về {"ok": true}',
                     schema=strict_schema(Ping),
-                    max_tokens=64,
+                    max_tokens=2048,
                 ),
                 Ping,
             )

@@ -12,6 +12,8 @@ export type LlmSettings = components["schemas"]["LlmSettingsOut"];
 export type LlmProfile = components["schemas"]["ProfileOut"];
 export type ProfileBody = components["schemas"]["ProfileIn"];
 export type TestResult = components["schemas"]["TestOut"];
+export type AgentStatus = components["schemas"]["AgentStatusOut"];
+export type ConnectionStatus = components["schemas"]["StatusOut"];
 export type Qualification = components["schemas"]["QualificationOut"];
 
 export const api = createClient<paths>({ baseUrl: "" });

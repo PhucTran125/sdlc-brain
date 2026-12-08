@@ -12,6 +12,7 @@ from sdlc_brain.guard import GuardConfig
 from sdlc_brain.llm import FakeProvider, LLMError, Meter
 from sdlc_brain.llm.profile import Profile
 from sdlc_brain.services.llm_settings import effective_config
+from sdlc_brain.services.llm_status import TTL_SECONDS, AgentStatus, StatusCache
 from sdlc_brain.services.providers import config_factory
 from sdlc_brain.services.qualify import run_qualification
 from sdlc_brain.settings import Settings
@@ -287,3 +288,77 @@ def test_worker_runs_qualify_job(env, db, engine, monkeypatch):
 def test_profile_repr_hides_key():
     profile = Profile(adapter="anthropic", model="m", api_key=KEY)
     assert KEY not in repr(profile) and KEY not in json.dumps(profile.model_dump())
+
+
+class PingFake(FakeProvider):
+    def __init__(self, profile, fail=None, counter=None):
+        super().__init__(lambda request: "ok", profile=profile)
+        self.fail, self.counter = fail, counter
+
+    def ping(self):
+        if self.counter is not None:
+            self.counter.append(self.profile.name)
+        if self.fail:
+            raise LLMError(self.fail)
+
+
+def test_status_reports_connected_agents_with_roles(env):
+    client, _, holder, _ = env
+    holder["build"] = lambda profile, config: PingFake(profile)
+    client.post("/api/llm/import")
+    body = client.get("/api/llm/status").json()
+    assert body["demo_mode"] is False
+    assert body["agents"] and all(a["state"] == "connected" for a in body["agents"])
+    roles = {r for a in body["agents"] for r in a["roles"]}
+    assert roles == {"extractor", "guard_llm"}
+
+
+def test_status_failure_masks_key_and_is_cached(env):
+    client, _, holder, _ = env
+    client.post("/api/llm/import")
+    client.post("/api/llm/profiles", json={**BODY, "name": "mine", "api_key": KEY})
+    client.put("/api/llm/roles", json={"extractor": "mine", "guard_llm": "mine"})
+    calls = []
+    holder["build"] = lambda profile, config: PingFake(
+        profile, fail=f"401 với khóa {profile.api_key}", counter=calls
+    )
+    first = client.get("/api/llm/status").json()
+    agent = first["agents"][0]
+    assert agent["state"] == "failed" and agent["roles"] == ["extractor", "guard_llm"]
+    assert KEY not in json.dumps(first) and "***" in agent["error"]
+    client.get("/api/llm/status")
+    assert calls == ["mine"]
+
+
+def test_status_demo_mode_skips_probes(engine, db, tmp_path):
+    settings = make_settings(tmp_path, demo_replay=str(tmp_path / "demo"))
+
+    def build(profile, config=None):
+        raise AssertionError("không được gọi AI thật ở chế độ demo")
+
+    client = TestClient(create_app(settings, engine=engine, providers=scripted(), build=build))
+    assert client.get("/api/llm/status").json() == {"demo_mode": True, "agents": []}
+
+
+def test_status_cache_expires_after_ttl():
+    now = [100.0]
+    cache = StatusCache(clock=lambda: now[0])
+    item = AgentStatus("p", "m", ["extractor"], "connected", None, 3)
+    cache.put("k", item)
+    assert cache.get("k") is item
+    now[0] += TTL_SECONDS + 1
+    assert cache.get("k") is None
+
+
+def test_status_cache_cleared_after_config_change(env):
+    client, _, holder, _ = env
+    client.post("/api/llm/import")
+    calls = []
+    holder["build"] = lambda profile, config: PingFake(profile, counter=calls)
+    client.get("/api/llm/status")
+    n = len(calls)
+    client.get("/api/llm/status")
+    assert len(calls) == n
+    client.post("/api/llm/profiles", json={**BODY, "name": "mine", "api_key": KEY})
+    client.get("/api/llm/status")
+    assert len(calls) > n

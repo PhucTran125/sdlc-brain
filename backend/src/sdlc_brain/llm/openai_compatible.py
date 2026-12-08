@@ -14,6 +14,7 @@ from .errors import ConfigError, LLMError
 from .profile import Profile
 from .types import Request, Response, Usage
 
+PING_TIMEOUT_S = 8.0
 _SCHEMA_HINT = (
     "\n\nChỉ trả về MỘT đối tượng JSON hợp lệ theo JSON schema sau, không thêm chữ nào khác:\n"
 )
@@ -75,6 +76,18 @@ class OpenAICompatibleProvider(LLMProvider):
         if request.temperature is not None:
             body["temperature"] = request.temperature
         return body
+
+    def ping(self) -> None:
+        try:
+            r = self._client.get("/models", timeout=PING_TIMEOUT_S)
+        except httpx.HTTPError as e:
+            raise LLMError(f"lỗi kết nối tới {self.profile.base_url}: {e}") from e
+        if r.status_code in {401, 403}:
+            raise LLMError(f"HTTP {r.status_code}: khóa API bị từ chối")
+        if r.status_code == 404:
+            super().ping()
+        elif r.status_code >= 400:
+            raise LLMError(f"HTTP {r.status_code} từ {self.profile.base_url}")
 
     def _complete(self, request: Request) -> Response:
         try:
