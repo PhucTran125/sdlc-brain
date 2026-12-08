@@ -56,22 +56,27 @@ test("file sai định dạng bị từ chối rõ ràng", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Thêm tài liệu" }).getByRole("alert")).toContainText(/không|hỗ trợ|nhị phân/i);
 });
 
-test("cài đặt AI: nhập cấu hình, thêm profile, giao diện tối vẫn đạt trợ năng", async ({ page }) => {
+test("cài đặt AI: chọn nguồn, lưu và kết nối, thanh trạng thái, giao diện tối vẫn đạt trợ năng", async ({ page }) => {
   await page.goto("/settings/llm");
   await expect(page.getByRole("heading", { name: "Cài đặt AI" })).toBeVisible();
   await expect(page.getByText("chế độ demo")).toBeVisible();
-  await page.getByRole("button", { name: "Nhập vào ứng dụng để chỉnh sửa" }).click();
-  await expect(page.getByRole("heading", { name: /Profile \(/ })).toBeVisible();
-  await expectAccessible(page, "cài đặt AI");
+  await expect(page.getByText("Chưa có AI nào của bạn")).toBeVisible();
+  await expectAccessible(page, "cài đặt AI (chưa có AI)");
 
-  await page.getByRole("button", { name: "Thêm profile" }).click();
+  await page.getByRole("button", { name: "Thêm AI của tôi" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Bắt đầu từ mẫu").selectOption("ollama");
-  await dialog.getByLabel("Tên profile").fill("ollama-may-toi");
-  await expectAccessible(page, "hộp thoại thêm profile");
-  await dialog.getByRole("button", { name: "Thêm profile" }).click();
-  await expect(page.getByRole("region", { name: "Profile ollama-may-toi" })).toBeVisible();
+  await dialog.locator("label", { hasText: "Ollama" }).click();
+  await expect(dialog.getByLabel("Địa chỉ máy chủ")).toHaveValue("http://localhost:11434/v1");
+  await expect(dialog.getByText("ollama pull")).toBeVisible();
+  await expect(dialog.getByLabel("Khóa API", { exact: true })).toHaveCount(0);
+  await expectAccessible(page, "hộp thoại thêm AI");
+  await dialog.getByRole("button", { name: "Lưu và kết nối" }).click();
+
+  await expect(page.getByRole("region", { name: "Profile ollama-qwen3-14b" })).toBeVisible();
+  const bar = page.getByText(/Kết nối “ollama-qwen3-14b” thất bại|Đang kết nối tới agent/);
+  await expect(bar).toBeVisible();
   await expect(page.getByText("Chạy local").first()).toBeVisible();
+  await expect(page.getByText("extractor").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);

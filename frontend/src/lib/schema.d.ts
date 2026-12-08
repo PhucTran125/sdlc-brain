@@ -584,6 +584,8 @@ export interface components {
             extractor: string | null;
             /** Guard Llm */
             guard_llm: string | null;
+            /** In Container */
+            in_container: boolean;
             /** Is Admin */
             is_admin: boolean;
             /** Light */

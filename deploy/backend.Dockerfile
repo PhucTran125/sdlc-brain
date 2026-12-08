@@ -18,6 +18,7 @@ ENV PATH="/app/backend/.venv/bin:$PATH" \
     KB_LLM_CONFIG=/app/config/llm.yaml \
     KB_GUARD_CONFIG=/app/config/guard.yaml \
     KB_RAW_STORE_DIR=/data/raw \
+    KB_IN_CONTAINER=true \
     PYTHONUNBUFFERED=1
 RUN mkdir -p /data/raw && chown -R kb /data
 USER kb

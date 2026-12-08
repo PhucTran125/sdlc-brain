@@ -54,17 +54,23 @@ Mở http://localhost:3000, tạo dự án, kéo thả `samples/synthetic/intake
 
 ### Dùng AI của bạn
 
-Cách nhanh nhất: mở **Cài đặt AI** trên web (http://localhost:3000/settings/llm), bấm "Nhập vào ứng dụng để chỉnh sửa", thêm profile (Claude, Ollama, vLLM, tương thích OpenAI), dán khóa API (cần đặt `KB_SECRET_KEY` ≥ 32 ký tự để ứng dụng lưu khóa mã hóa), gán vai trò, bấm "Kiểm tra kết nối". Vẫn phải tắt chế độ demo như bên dưới.
+Mở **Cài đặt AI** (http://localhost:3000/settings/llm) → **Thêm AI của tôi** → chọn nguồn:
 
-Cách dùng tệp: sao chép `config/llm.yaml` ra thư mục riêng (ví dụ `~/kb-config/llm.yaml`; chép cả `guard.yaml` nếu dùng Docker), sửa mục `roles` trỏ `extractor` và `guard_llm` tới profile bạn muốn. Nên dùng hai model khác nhau cho hai vai trò.
+| Nguồn | Cần nhập |
+|---|---|
+| Claude (trả phí) | Tên model (có gợi ý), khóa API từ console.anthropic.com |
+| OpenAI / Codex (trả phí) | Tên model chat trong tài khoản, khóa API từ platform.openai.com |
+| Ollama (máy bạn) | Cài Ollama, `ollama pull <model>`, nhập đúng tên model. Không cần khóa |
+| LM Studio (máy bạn) | Tải model, bật Start Server ở mục Developer, nhập tên model. Không cần khóa |
+| Khác (vLLM, gateway) | Địa chỉ máy chủ kết thúc `/v1`, tên model, khóa nếu có |
 
-- **Claude**: đặt `ANTHROPIC_API_KEY` (hoặc `ant auth login` khi chạy không Docker).
-- **Ollama**: `brew install ollama && ollama serve`, `ollama pull <model>`, dùng profile `ollama` (đổi `model`). Trong Docker đổi `localhost` thành `host.docker.internal`. Đặt `policy.local_only: true` nếu dữ liệu không được rời máy.
-- **Dịch vụ tương thích OpenAI khác**: profile `openai_compatible` với `base_url` và `api_key_env` (tên biến chứa khóa).
+Địa chỉ máy chủ được điền sẵn; khi app chạy trong Docker/OrbStack, form tự dùng `host.docker.internal` thay cho `localhost` để gọi AI trên máy bạn (nếu Ollama không nhận kết nối từ container, chạy Ollama với `OLLAMA_HOST=0.0.0.0`). Bấm **Lưu và kết nối**: thanh trạng thái hiện đầu trang cho tới khi có kết quả. Muốn lưu khóa API trong app cần đặt `KB_SECRET_KEY` (≥ 32 ký tự); không thì dùng tên biến môi trường trong Tùy chọn nâng cao. Phần nâng cao (khả năng model, đơn giá) đã tự điền theo nguồn.
 
-Rồi bỏ chế độ demo: xóa dòng `KB_DEMO_REPLAY` trong `backend/.env`, hoặc đặt `KB_DEMO_REPLAY=` (rỗng) trong `deploy/.env`. Docker: đặt thêm `KB_CONFIG_DIR=~/kb-config` (đường dẫn tuyệt đối). Khởi động lại api và worker.
+Rồi tắt chế độ demo: xóa dòng `KB_DEMO_REPLAY` trong `backend/.env`, hoặc đặt `KB_DEMO_REPLAY=` (rỗng) trong `deploy/.env`, khởi động lại api và worker.
 
-Guard LLM chỉ chặn sau khi model qua thẩm định: chạy `cd backend && uv run kb qualify` (Docker: `docker compose -f deploy/docker-compose.yml exec api kb qualify`). Trước đó phát hiện của nó chỉ là cảnh báo.
+Cách dùng tệp thay cho giao diện: sao chép `config/llm.yaml` ra thư mục riêng (Docker: đặt `KB_CONFIG_DIR`), sửa mục `roles` trỏ `extractor` và `guard_llm` tới profile mình muốn.
+
+Guard LLM chỉ chặn sau khi model qua thẩm định (nút **Chạy thẩm định** trên trang Cài đặt AI, hoặc `cd backend && uv run kb qualify`). Trước đó phát hiện của nó chỉ là cảnh báo.
 
 ### Mở MR vào kho tri thức GitHub
 

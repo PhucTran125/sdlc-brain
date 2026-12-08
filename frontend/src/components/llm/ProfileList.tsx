@@ -2,12 +2,13 @@
 
 import { Cloud, HardDrive, Pencil, PlugZap, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { api, type LlmProfile, problemText, type TestResult } from "@/lib/api";
+import { api, type LlmProfile, problemText } from "@/lib/api";
 import { STRUCTURED_LABEL } from "@/lib/llmPresets";
 import { Pill } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { Alert, Notice } from "../ui/Feedback";
+import { Alert } from "../ui/Feedback";
+import { useConnection } from "./Connection";
 
 type Props = {
   profiles: LlmProfile[];
@@ -25,41 +26,18 @@ function KeyPill({ profile }: { profile: LlmProfile }) {
   return <Pill>Không dùng khóa</Pill>;
 }
 
-function TestOutcome({ result }: { result: TestResult }) {
-  if (!result.ok) {
-    return <Notice kind="error"><strong>Kết nối thất bại</strong> sau {result.latency_ms} ms: {result.error}</Notice>;
-  }
-  const structured = result.structured_ok === false;
-  return (
-    <Notice kind={structured ? "warn" : "ok"} live>
-      <strong>Kết nối được</strong> ({result.latency_ms} ms, model {result.model}).
-      {result.structured_ok === true ? " Đầu ra có cấu trúc hoạt động." : null}
-      {structured ? ` ${result.error ?? "Đầu ra có cấu trúc lỗi."}` : null}
-    </Notice>
-  );
-}
-
 function ProfileCard({ profile, roles, canEdit, onEdit, onChanged }: Props & { profile: LlmProfile }) {
-  const [busy, setBusy] = useState<"test" | "delete" | null>(null);
-  const [result, setResult] = useState<TestResult | null>(null);
+  const { connect, phase } = useConnection();
+  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const used = Object.entries(roles).filter(([, name]) => name === profile.name).map(([role]) => role);
-
-  async function test() {
-    setBusy("test");
-    setResult(null);
-    setError(null);
-    const { data, error: err } = await api.POST("/api/llm/profiles/{name}/test", { params: { path: { name: profile.name } } });
-    setBusy(null);
-    if (err || !data) return setError(problemText(err));
-    setResult(data);
-  }
+  const connecting = phase.kind === "connecting";
 
   async function remove() {
     if (!window.confirm(`Xóa profile ${profile.name}?`)) return;
-    setBusy("delete");
+    setRemoving(true);
     const { error: err } = await api.DELETE("/api/llm/profiles/{name}", { params: { path: { name: profile.name } } });
-    setBusy(null);
+    setRemoving(false);
     if (err) return setError(problemText(err));
     onChanged();
   }
@@ -76,15 +54,15 @@ function ProfileCard({ profile, roles, canEdit, onEdit, onChanged }: Props & { p
           {profile.base_url ? <p className="font-mono text-xs text-muted">{profile.base_url}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" disabled={busy !== null || !canEdit} onClick={() => void test()}>
+          <Button size="sm" variant="secondary" disabled={connecting || !canEdit} onClick={() => void connect(profile.name)}>
             <PlugZap aria-hidden className="size-4" />
-            {busy === "test" ? "Đang kiểm tra..." : "Kiểm tra kết nối"}
+            Kết nối thử
           </Button>
           <Button size="sm" variant="secondary" disabled={!canEdit} onClick={() => onEdit(profile)}>
             <Pencil aria-hidden className="size-4" />
             Sửa
           </Button>
-          <Button size="sm" variant="danger" disabled={busy !== null || !canEdit} onClick={() => void remove()} aria-label={`Xóa profile ${profile.name}`}>
+          <Button size="sm" variant="danger" disabled={removing || !canEdit} onClick={() => void remove()} aria-label={`Xóa profile ${profile.name}`}>
             <Trash2 aria-hidden className="size-4" />
           </Button>
         </div>
@@ -101,7 +79,6 @@ function ProfileCard({ profile, roles, canEdit, onEdit, onChanged }: Props & { p
         {profile.vision ? <Pill tone="info">Đọc ảnh</Pill> : null}
       </div>
       <Alert message={error} />
-      {result ? <TestOutcome result={result} /> : null}
     </Card>
   );
 }

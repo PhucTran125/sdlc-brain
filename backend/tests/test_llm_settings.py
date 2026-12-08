@@ -106,10 +106,32 @@ def test_storing_key_needs_secret(engine, db, tmp_path):
     assert client.get("/api/llm").json()["can_store_keys"] is False
 
 
-def test_must_import_before_adding_when_file_has_profiles(env):
+def test_first_profile_can_be_added_without_importing_the_file(env):
     client, *_ = env
-    resp = client.post("/api/llm/profiles", json={**BODY, "name": "mine"})
-    assert resp.status_code == 409
+    assert client.post("/api/llm/profiles", json={**BODY, "name": "mine"}).status_code == 201
+    shown = client.get("/api/llm").json()
+    assert shown["source"] == "db" and [p["name"] for p in shown["profiles"]] == ["mine"]
+    assert shown["extractor"] is None
+    roles = client.put("/api/llm/roles", json={"extractor": "mine", "guard_llm": None})
+    assert roles.status_code == 200 and roles.json()["extractor"] == "mine"
+
+
+def test_connection_failure_in_container_suggests_host_docker_internal(env, tmp_path, engine):
+    settings = make_settings(tmp_path, in_container=True)
+    holder = {}
+    app = create_app(
+        settings, engine=engine, providers=scripted(), build=lambda p, c=None: holder["b"](p, c)
+    )
+    client = TestClient(app)
+    client.post("/api/llm/profiles", json={**BODY, "name": "mine"})
+
+    def refuse(profile, config):
+        raise LLMError("lỗi kết nối tới http://localhost:11434/v1: Connection refused")
+
+    holder["b"] = refuse
+    result = client.post("/api/llm/profiles/mine/test").json()
+    assert result["ok"] is False and "host.docker.internal" in result["error"]
+    assert client.get("/api/llm").json()["in_container"] is True
 
 
 def test_profile_validation(env):

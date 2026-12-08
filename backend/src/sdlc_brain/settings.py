@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     allowed_users: Annotated[list[str], NoDecode] = []
     cookie_secure: bool = True
     rate_limit: bool = True
+    in_container: bool = False
     github_url: str = "https://github.com"
     github_api_url: str = "https://api.github.com"
     session_key: str | None = None

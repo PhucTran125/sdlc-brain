@@ -2,6 +2,7 @@
 
 import { Plus, Settings2 } from "lucide-react";
 import { useState } from "react";
+import { useConnection } from "@/components/llm/Connection";
 import { ProfileEditor } from "@/components/llm/ProfileEditor";
 import { ProfileList } from "@/components/llm/ProfileList";
 import { QualifyCard } from "@/components/llm/QualifyCard";
@@ -29,11 +30,20 @@ function Banners({ data }: { data: LlmSettings }) {
 
 type BodyProps = { data: LlmSettings; reload: () => void; onEdit: (profile: LlmProfile | null) => void; onImport: () => void };
 
-function FileSource({ data, onImport }: { data: LlmSettings; onImport: () => void }) {
+function FileSource({ data, onAdd, onImport }: { data: LlmSettings; onAdd: () => void; onImport: () => void }) {
   return (
     <Card>
-      <CardHead title="Đang dùng cấu hình từ tệp" hint="Cấu hình hiện lấy từ config/llm.yaml trên máy chủ. Nhập vào ứng dụng để sửa trên giao diện." />
-      <Button disabled={!data.is_admin} onClick={onImport}>Nhập vào ứng dụng để chỉnh sửa</Button>
+      <CardHead
+        title="Chưa có AI nào của bạn"
+        hint={`Đang dùng cấu hình mặc định từ tệp (extractor: ${data.extractor ?? "chưa có"}, guard: ${data.guard_llm ?? "chưa có"}).`}
+      />
+      <div className="flex flex-wrap gap-3">
+        <Button disabled={!data.is_admin} onClick={onAdd}>
+          <Plus aria-hidden className="size-4" />
+          Thêm AI của tôi
+        </Button>
+        <Button variant="secondary" disabled={!data.is_admin} onClick={onImport}>Nhập các profile mẫu để chỉnh sửa</Button>
+      </div>
     </Card>
   );
 }
@@ -45,16 +55,16 @@ function Managed({ data, reload, onEdit }: Omit<BodyProps, "onImport">) {
       <RolesCard key={`${data.extractor}|${data.guard_llm}|${data.light}|${data.local_only}`} settings={data} onSaved={reload} />
       <section aria-labelledby="ds-profile" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="ds-profile" className="text-base font-semibold">Profile ({data.profiles.length})</h2>
+          <h2 id="ds-profile" className="text-base font-semibold">AI đã thêm ({data.profiles.length})</h2>
           {data.is_admin ? (
             <Button onClick={() => onEdit(null)}>
               <Plus aria-hidden className="size-4" />
-              Thêm profile
+              Thêm AI
             </Button>
           ) : null}
         </div>
         {data.profiles.length === 0 ? (
-          <Empty icon={Settings2} title="Chưa có profile nào">Thêm profile đầu tiên, ví dụ Claude hoặc Ollama.</Empty>
+          <Empty icon={Settings2} title="Chưa có AI nào">Bấm “Thêm AI” và chọn Claude, OpenAI, Ollama hoặc LM Studio.</Empty>
         ) : (
           <ProfileList profiles={data.profiles} roles={roles} canEdit={data.is_admin} onEdit={onEdit} onChanged={reload} />
         )}
@@ -65,6 +75,7 @@ function Managed({ data, reload, onEdit }: Omit<BodyProps, "onImport">) {
 }
 
 export default function LlmSettingsPage() {
+  const { connect } = useConnection();
   const { data, error: loadError, reload } = usePolled(fetchSettings, 4000);
   const [editor, setEditor] = useState<{ profile: LlmProfile | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +90,7 @@ export default function LlmSettingsPage() {
   const head = (
     <PageHead
       title="Cài đặt AI"
-      hint="Chọn model cho từng vai trò. Mỗi người dùng tự cấu hình AI của mình: Claude, Ollama, vLLM hoặc dịch vụ tương thích OpenAI."
+      hint="Dùng được AI trả phí (Claude, OpenAI/Codex) hoặc AI chạy trên máy (Ollama, LM Studio, vLLM). Chọn nguồn, nhập tên model, bấm Lưu và kết nối."
     />
   );
   if (data === null) {
@@ -98,18 +109,17 @@ export default function LlmSettingsPage() {
       <Alert message={error ?? loadError} />
       <Banners data={data} />
       {data.source === "file" ? (
-        <FileSource data={data} onImport={() => void importFile()} />
+        <FileSource data={data} onAdd={() => setEditor({ profile: null })} onImport={() => void importFile()} />
       ) : (
         <Managed data={data} reload={reload} onEdit={(profile) => setEditor({ profile })} />
       )}
       {editor ? (
         <ProfileEditor
           key={editor.profile?.name ?? "moi"}
-          open
           editing={editor.profile}
           settings={data}
           onClose={() => setEditor(null)}
-          onSaved={() => { setEditor(null); reload(); }}
+          onSaved={(name) => { setEditor(null); reload(); void connect(name).then(reload); }}
         />
       ) : null}
     </div>

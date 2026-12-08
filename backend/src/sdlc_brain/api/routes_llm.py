@@ -95,6 +95,7 @@ def _snapshot(session: Session, settings: Settings, user: str) -> LlmSettingsOut
     return LlmSettingsOut(
         source=source,
         demo_mode=bool(settings.demo_replay),
+        in_container=settings.in_container,
         can_store_keys=bool(settings.secret_key and len(settings.secret_key) >= 32),
         is_admin=is_admin(settings, user),
         profiles=[_out(r) for r in rows],
@@ -150,8 +151,6 @@ def create_profile(
 ) -> ProfileOut:
     if session.get(tables.LlmProfileRow, body.name) is not None:
         raise Problem(409, "Tên profile đã tồn tại")
-    if not svc.uses_db(session) and svc.file_config(settings).profiles:
-        raise Problem(409, "Hãy nhập cấu hình từ tệp trước (POST /api/llm/import)")
     return _out(_store(session, settings, user, body.name, body))
 
 
@@ -203,9 +202,21 @@ def import_from_file(session: SessionDep, settings: SettingsDep, user: AdminDep)
     return _snapshot(session, settings, user)
 
 
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+
+
 def _clean(message: str, secret: str | None) -> str:
     text = message.replace(secret, "***") if secret else message
     return text[:400]
+
+
+def _container_hint(settings: Settings, base_url: str | None) -> str:
+    if settings.in_container and base_url and any(h in base_url for h in LOCAL_HOSTS):
+        return (
+            " Ứng dụng đang chạy trong Docker: trong container, localhost là chính container,"
+            " hãy dùng host.docker.internal thay cho localhost."
+        )
+    return ""
 
 
 @router.post(
@@ -236,7 +247,7 @@ def test_profile(
             latency_ms=round((time.perf_counter() - started) * 1000),
             structured_ok=None,
             model=None,
-            error=_clean(str(exc), secret),
+            error=_clean(str(exc), secret) + _container_hint(settings, row.base_url),
         )
     latency = round((time.perf_counter() - started) * 1000)
     structured: bool | None = None

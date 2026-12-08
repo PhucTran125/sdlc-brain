@@ -296,6 +296,10 @@
             ],
             "title": "Guard Llm"
           },
+          "in_container": {
+            "title": "In Container",
+            "type": "boolean"
+          },
           "is_admin": {
             "title": "Is Admin",
             "type": "boolean"
@@ -356,6 +360,7 @@
         "required": [
           "source",
           "demo_mode",
+          "in_container",
           "can_store_keys",
           "is_admin",
           "profiles",

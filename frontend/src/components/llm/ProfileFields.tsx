@@ -1,6 +1,5 @@
 "use client";
 
-import { KeyRound } from "lucide-react";
 import type { LlmProfile, ProfileBody } from "@/lib/api";
 import { CACHE_LABEL, STRUCTURED_LABEL } from "@/lib/llmPresets";
 import { Notice } from "../ui/Feedback";
@@ -11,58 +10,51 @@ type Props = { body: ProfileBody; set: Setter };
 
 const numberOr = (value: string, fallback: number) => (value === "" ? fallback : Number(value));
 
-type IdentityProps = Props & { name: string; onName: (value: string) => void; locked: boolean };
+type KeyProps = Props & { editing: LlmProfile | null; canStore: boolean; optional: boolean };
 
-export function IdentityFields({ body, set, name, onName, locked }: IdentityProps) {
-  const cloud = body.adapter === "anthropic";
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field id="p-name" label="Tên profile" hint="Chữ thường, số, dấu - . _">
-        <Input id="p-name" required disabled={locked} pattern="[a-z0-9][a-z0-9._-]{0,63}" value={name} onChange={(e) => onName(e.target.value)} />
-      </Field>
-      <Field id="p-adapter" label="Loại kết nối">
-        <Select id="p-adapter" value={body.adapter} onChange={(e) => set("adapter", e.target.value as ProfileBody["adapter"])}>
-          <option value="anthropic">Anthropic (Claude)</option>
-          <option value="openai_compatible">Tương thích OpenAI (Ollama, vLLM, ...)</option>
-        </Select>
-      </Field>
-      <Field id="p-model" label="Model">
-        <Input id="p-model" required value={body.model} onChange={(e) => set("model", e.target.value)} />
-      </Field>
-      <Field id="p-url" label={cloud ? "Base URL (tùy chọn)" : "Base URL"} hint="Ví dụ http://localhost:11434/v1">
-        <Input id="p-url" type="url" required={!cloud} value={body.base_url ?? ""} onChange={(e) => set("base_url", e.target.value || null)} />
-      </Field>
-    </div>
-  );
-}
-
-type KeyProps = Props & { editing: LlmProfile | null; canStore: boolean };
-
-export function KeyFields({ body, set, editing, canStore }: KeyProps) {
+export function KeyInput({ body, set, editing, canStore, optional }: KeyProps) {
   const stored = editing?.key === "stored";
   return (
-    <fieldset className="space-y-3 rounded-xl border border-line p-4">
-      <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
-        <KeyRound aria-hidden className="size-4" />
-        Khóa API
-      </legend>
+    <div className="space-y-3">
       {canStore ? null : (
         <Notice kind="warn">
-          Máy chủ chưa đặt <code>KB_SECRET_KEY</code> (≥ 32 ký tự) nên chưa lưu được khóa trong ứng dụng. Dùng ô biến môi trường bên dưới, hoặc đặt <code>KB_SECRET_KEY</code> rồi khởi động lại.
+          Máy chủ chưa đặt <code>KB_SECRET_KEY</code> (≥ 32 ký tự) nên chưa lưu được khóa trong ứng dụng. Đặt biến này rồi khởi động lại, hoặc dùng tên biến môi trường ở phần Tùy chọn nâng cao.
         </Notice>
       )}
       <Field
         id="p-key"
-        label="Khóa API"
+        label={optional ? "Khóa API (nếu máy chủ yêu cầu)" : "Khóa API"}
         hint={stored ? `Đang lưu khóa ${editing?.key_hint ?? ""}. Để trống để giữ nguyên.` : "Được mã hóa trước khi lưu và không bao giờ hiển thị lại."}
       >
         <Input id="p-key" type="password" autoComplete="off" disabled={!canStore} value={body.api_key ?? ""} onChange={(e) => set("api_key", e.target.value)} />
       </Field>
       {stored ? <Switch id="p-clear" label="Xóa khóa đã lưu" checked={body.clear_key} onChange={(v) => set("clear_key", v)} /> : null}
-      <Field id="p-env" label="Hoặc tên biến môi trường chứa khóa" hint="Dùng khi khóa nằm ở máy chủ, ví dụ ANTHROPIC_API_KEY. Ollama thường không cần khóa.">
-        <Input id="p-env" pattern="[A-Za-z_][A-Za-z0-9_]*" value={body.api_key_env ?? ""} onChange={(e) => set("api_key_env", e.target.value || null)} />
-      </Field>
-    </fieldset>
+    </div>
+  );
+}
+
+type AdvancedProps = Props & { name: string; onName: (value: string) => void; locked: boolean };
+
+export function AdvancedFields({ body, set, name, onName, locked }: AdvancedProps) {
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="p-name" label="Tên profile" hint="Chữ thường, số, dấu - . _">
+          <Input id="p-name" required disabled={locked} pattern="[a-z0-9][a-z0-9._-]{0,63}" value={name} onChange={(e) => onName(e.target.value)} />
+        </Field>
+        <Field id="p-adapter" label="Loại kết nối">
+          <Select id="p-adapter" value={body.adapter} onChange={(e) => set("adapter", e.target.value as ProfileBody["adapter"])}>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openai_compatible">Tương thích OpenAI</option>
+          </Select>
+        </Field>
+        <Field id="p-env" label="Tên biến môi trường chứa khóa" hint="Thay cho việc lưu khóa trong ứng dụng, ví dụ ANTHROPIC_API_KEY.">
+          <Input id="p-env" pattern="[A-Za-z_][A-Za-z0-9_]*" value={body.api_key_env ?? ""} onChange={(e) => set("api_key_env", e.target.value || null)} />
+        </Field>
+      </div>
+      <CapabilityFields body={body} set={set} />
+      <PricingFields body={body} set={set} />
+    </div>
   );
 }
 

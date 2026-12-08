@@ -82,6 +82,7 @@ class QualificationOut(BaseModel):
 class LlmSettingsOut(BaseModel):
     source: Literal["db", "file"]
     demo_mode: bool
+    in_container: bool
     can_store_keys: bool
     is_admin: bool
     profiles: list[ProfileOut]
