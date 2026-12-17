@@ -33,6 +33,15 @@ def _provider(args: argparse.Namespace) -> LLMProvider:
     return provider
 
 
+def _guard_provider(args: argparse.Namespace) -> LLMProvider | None:
+    if not args.llm_guard:
+        return None
+    if args.replay:
+        return replay_provider(Path(args.replay))
+    config = load_config(args.llm_config)
+    return build_provider(config.profile_for("guard_llm"), config)
+
+
 def _write(out: Path, files: dict[str, str]) -> None:
     for rel, text in files.items():
         target = out / rel
@@ -55,7 +64,12 @@ def run(args: argparse.Namespace) -> int:
         )
     guard_cfg = load_guard_config(args.guard_config)
     result = run_pipeline(
-        segments, ranks, Extractor(_provider(args)), guard_cfg, raws=sorted(ranks)
+        segments,
+        ranks,
+        Extractor(_provider(args)),
+        guard_cfg,
+        guard_llm=_guard_provider(args),
+        raws=sorted(ranks),
     )
     out = Path(args.out)
     _write(out, result.files)
@@ -119,6 +133,9 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd.add_argument("--guard-config", default=None)
     run_cmd.add_argument("--replay", default=None)
     run_cmd.add_argument("--cache", default=None)
+    run_cmd.add_argument(
+        "--llm-guard", action="store_true", help="chạy thêm guard LLM (vai trò guard_llm)"
+    )
     run_cmd.set_defaults(handler=run)
     eval_cmd = sub.add_parser("eval", help="đo guard trên bộ lỗi cài sẵn")
     eval_cmd.add_argument("--out", default="out/eval")

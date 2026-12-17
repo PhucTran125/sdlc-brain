@@ -1,0 +1,38 @@
+# Hai model local khác họ cho extractor và guard, chạy bằng Ollama trên máy.
+# Sao chép thành config/llm.local.yaml rồi sửa tên model cho khớp `ollama list`.
+# Ollama phải chạy với ngữ cảnh đủ lớn: OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+# Các con số chưa đo cho tiếng Việt; dùng `kb eval` để đo guard trước khi tin nó.
+profiles:
+  extractor-local:
+    adapter: openai_compatible
+    base_url: http://localhost:11434/v1
+    model: qwen3:14b
+    data_leaves_premises: false
+    capabilities:
+      structured_output: native_schema
+      prompt_cache: none
+      context_tokens: 32768
+      vision: false
+      sampling_params: true
+    limits: { max_concurrency: 1, timeout_s: 1800 }
+
+  guard-local:
+    adapter: openai_compatible
+    base_url: http://localhost:11434/v1
+    model: gemma3:27b
+    data_leaves_premises: false
+    capabilities:
+      structured_output: native_schema
+      prompt_cache: none
+      context_tokens: 32768
+      vision: false
+      sampling_params: true
+    limits: { max_concurrency: 1, timeout_s: 1800 }
+
+roles:
+  extractor: extractor-local
+  guard_llm: guard-local
+  light: extractor-local
+
+policy:
+  local_only: true

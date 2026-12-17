@@ -57,3 +57,28 @@ def test_cli_fails_on_broken_replay(tmp_path):
     assert code == 3
     report = json.loads((tmp_path / "o" / "report.json").read_text(encoding="utf-8"))
     assert report["verdict"] == "ESCALATED"
+
+
+def test_llm_guard_flag_runs_guard_provider(tmp_path, monkeypatch):
+    from sdlc_brain import cli
+    from sdlc_brain.llm.fake import FakeProvider
+
+    seen = []
+
+    def respond(request):
+        seen.append(request.user)
+        return json.dumps({"findings": []})
+
+    monkeypatch.setattr(cli, "_guard_provider", lambda args: FakeProvider(respond))
+    code = main(
+        [
+            "run",
+            str(SAMPLES / "intake.md"),
+            "--replay",
+            str(SAMPLES / "replay.json"),
+            "--llm-guard",
+            "--out",
+            str(tmp_path),
+        ]
+    )
+    assert code == 0 and len(seen) == 5
