@@ -3,8 +3,10 @@ from pathlib import Path
 
 import pytest
 
+from sdlc_brain import cli
 from sdlc_brain.cli import main
 from sdlc_brain.core.render import parse_frontmatter
+from sdlc_brain.llm.fake import FakeProvider
 
 SAMPLES = Path(__file__).parents[2] / "samples" / "synthetic"
 
@@ -60,9 +62,6 @@ def test_cli_fails_on_broken_replay(tmp_path):
 
 
 def test_llm_guard_flag_runs_guard_provider(tmp_path, monkeypatch):
-    from sdlc_brain import cli
-    from sdlc_brain.llm.fake import FakeProvider
-
     seen = []
 
     def respond(request):
