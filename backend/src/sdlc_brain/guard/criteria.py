@@ -40,6 +40,7 @@ CRITERIA: dict[str, Criterion] = {
         Criterion("A08", "Mỗi AC có ít nhất một TC covers", "blocker"),
         Criterion("A09", "TC covers trỏ tới AC có thật, không mồ côi", "blocker"),
         Criterion("A11", "TC đủ điều kiện đầu, bước, kết quả", "blocker"),
+        Criterion("A13", "FEAT ở backlog chưa có AC", "warning", "ba"),
         Criterion("K01", "Không còn Q chặn đang mở", "blocker", "ba"),
         Criterion("K02", "Q chặn có asked_to", "warning", "ba"),
         Criterion("K08", "MR không quá số mục cho phép", "warning"),

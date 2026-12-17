@@ -121,12 +121,16 @@ def _frontmatter(item: Item, segments: dict[str, Segment]) -> dict[str, Any]:
     else:
         fm["source"] = _sources(item, segments)
     if isinstance(item, Rule):
+        if item.kind == "technical":
+            fm["rule_kind"] = item.kind
         fm["effective_from"] = item.effective_from
         fm["effective_to"] = item.effective_to
         if item.supersedes:
             fm["supersedes"] = item.supersedes
     if isinstance(item, Feature):
         fm["priority"] = item.priority
+        if item.backlog:
+            fm["backlog"] = True
         fm["actors"] = item.actors
         fm["rules"] = item.rules
     if isinstance(item, Question):
@@ -237,6 +241,8 @@ def _feature_head(item: Feature, L: dict[str, str]) -> list[str]:
 
 def _body_feature(item: Feature, L: dict[str, str]) -> list[str]:
     out = [*_feature_head(item, L), f"## {L['acceptance']}\n"]
+    if item.backlog and not item.acceptance:
+        out.append("Chưa có tiêu chí chấp nhận (backlog): nguồn mới liệt kê tính năng.\n")
     for ac in item.acceptance:
         out.extend(_ac_lines(ac))
     if item.nfr:

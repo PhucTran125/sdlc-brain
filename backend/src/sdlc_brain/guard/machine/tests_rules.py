@@ -9,8 +9,15 @@ def a01_has_acceptance(ctx: KbContext, cfg: GuardConfig) -> list[Finding]:
     return [
         finding("A01", "FEAT chưa có AC nào", item=f.id, feature=f.id)
         for f in ctx.features
-        if not f.acceptance
+        if not f.acceptance and not f.backlog
     ]
+
+
+def a13_backlog(ctx: KbContext, cfg: GuardConfig) -> list[Finding]:
+    count = sum(1 for f in ctx.features if f.backlog and not f.acceptance)
+    if not count:
+        return []
+    return [finding("A13", f"{count} FEAT ở backlog, chưa có AC; cần PTYC chi tiết để viết AC")]
 
 
 def a02_gwt(ctx: KbContext, cfg: GuardConfig) -> list[Finding]:

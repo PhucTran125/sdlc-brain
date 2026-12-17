@@ -107,3 +107,15 @@ def test_one_call_per_group_and_disabled_skipped():
     run_llm_guard(ctx, cfg, FakeProvider(responder), {})
     assert len(calls) == len(GROUPS) - 1
     assert all("<ban_chuan_hoa>" in c.cache_prefix for c in calls)
+
+
+def test_conflict_with_decided_source_is_warning_not_blocker():
+    ctx = with_ids()
+    seg = next(s for s in ctx.segments.values() if RULE_QUOTE in s.text)
+    other = seg.model_copy(update={"id": "S-8888", "raw": "decision.md"})
+    ctx.segments["S-8888"] = other
+    ctx.ranks = {seg.raw: 3, "decision.md": 0}
+    finding = one(ctx, criterion="K03", quote=RULE_QUOTE, segment_b="S-8888", quote_b=RULE_QUOTE)
+    (found, _), _ = run(ctx, [finding], group="K")
+    assert found[0].severity == "warning" and not found[0].demoted
+    assert found[0].message.startswith("Nguồn cũ lệch quyết định đã chốt")

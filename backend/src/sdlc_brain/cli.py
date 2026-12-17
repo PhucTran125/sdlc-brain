@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .core.segment import Segment
 from .db.session import get_engine, session_scope
-from .evalset import evaluate, markdown
+from .evalset import evaluate, markdown, scorecard, scorecard_json, scorecard_markdown
 from .evalset.qualify import record, state_for
 from .extract import Extractor
 from .guard import load_guard_config
@@ -48,13 +48,14 @@ def run(args: argparse.Namespace) -> int:
         kind = kind_of(path.name) or "txt"
         segs = read_bytes(kind, path.name, path.read_bytes(), start=len(segments) + 1)
         segments.extend(segs)
-        ranks[path.name] = source_rank(path.name)
+        ranks[path.name] = source_rank(
+            path.name,
+            kind,
+            path.read_text(encoding="utf-8", errors="ignore") if kind in ("md", "txt") else None,
+        )
+    guard_cfg = load_guard_config(args.guard_config)
     result = run_pipeline(
-        segments,
-        ranks,
-        Extractor(_provider(args)),
-        load_guard_config(args.guard_config),
-        raws=sorted(ranks),
+        segments, ranks, Extractor(_provider(args)), guard_cfg, raws=sorted(ranks)
     )
     out = Path(args.out)
     _write(out, result.files)
@@ -62,6 +63,11 @@ def run(args: argparse.Namespace) -> int:
         json.dumps(result.report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     (out / "report.md").write_text(result.ba_report, encoding="utf-8")
+    metrics = scorecard(result.items, {s.id: s for s in segments}, guard_cfg)
+    (out / "score.json").write_text(
+        json.dumps(scorecard_json(metrics), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out / "score.md").write_text(scorecard_markdown(metrics), encoding="utf-8")
     print(f"{result.verdict}: {len(result.items)} mục, {len(result.findings)} phát hiện -> {out}")
     return EXIT_BY_VERDICT[result.verdict]
 

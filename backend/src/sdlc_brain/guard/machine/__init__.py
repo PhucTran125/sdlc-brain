@@ -37,6 +37,7 @@ RULES: dict[str, RuleFn] = {
     "A08": tests_rules.a08_ac_covered,
     "A09": tests_rules.a09_tc_covers,
     "A11": tests_rules.a11_tc_complete,
+    "A13": tests_rules.a13_backlog,
     "K01": tests_rules.k01_blocking_questions,
     "K02": tests_rules.k02_question_owner,
     "K08": tests_rules.k08_mr_size,

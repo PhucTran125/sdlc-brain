@@ -14,6 +14,7 @@ SegmentKind = Literal["frontmatter", "heading", "paragraph", "list_item", "table
 _HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _LIST = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(.*\S)\s*$")
 _TABLE = re.compile(r"^\s*\|.*\|\s*$")
+_CELL_SPLIT = re.compile(r"(?<!\\)\|")
 _TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
@@ -37,6 +38,20 @@ class Segment(BaseModel):
         return f"dòng {self.line_start}-{self.line_end}"
 
 
+def table_cells(line: str) -> list[str]:
+    body = line.strip()
+    body = body[1:] if body.startswith("|") else body
+    body = body[:-1] if body.endswith("|") and not body.endswith("\\|") else body
+    return [c.replace("\\|", "|").strip() for c in _CELL_SPLIT.split(body)]
+
+
+def labeled_row(header: list[str], cells: list[str]) -> str:
+    if len(header) != len(cells) or not any(header):
+        return " | ".join(c for c in cells if c)
+    parts = [f"{h}: {c}" if h else c for h, c in zip(header, cells, strict=True) if c]
+    return " | ".join(parts)
+
+
 class _Splitter:
     def __init__(self, raw: str, lines: list[str], start: int) -> None:
         self.raw = raw
@@ -47,6 +62,8 @@ class _Splitter:
         self.para: list[str] = []
         self.para_start = 0
         self.in_fence = False
+        self.header: list[str] | None = None
+        self.header_text = ""
 
     def add(self, kind: SegmentKind, body: str, first: int, last: int) -> None:
         text = normalize(body)
@@ -93,11 +110,18 @@ class _Splitter:
         self.flush()
         if _TABLE_SEP.match(line):
             return
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        self.add("table_row", " | ".join(c for c in cells if c), number, number)
+        cells = table_cells(line)
+        header = self.header
+        if header is None:
+            self.header = [normalize(c).replace("**", "") for c in cells]
+            self.add("table_row", " | ".join(c for c in cells if c), number, number)
+            return
+        self.add("table_row", labeled_row(header, cells), number, number)
 
     def line(self, line: str, number: int) -> None:
         stripped = line.strip()
+        if not _TABLE.match(line):
+            self.header = None
         if stripped.startswith("```"):
             self.flush()
             self.in_fence = not self.in_fence

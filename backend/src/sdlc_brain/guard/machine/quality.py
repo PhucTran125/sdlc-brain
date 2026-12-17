@@ -70,7 +70,7 @@ def _role_known(feat: Feature, actors: set[str]) -> bool:
 def r11_story(ctx: KbContext, cfg: GuardConfig) -> list[Finding]:
     actors = {a.title.casefold() for a in ctx.of_type(Actor)}
     out = []
-    for feat in ctx.features:
+    for feat in (f for f in ctx.features if not f.backlog):
         if not (feat.role.strip() and feat.want.strip() and feat.benefit.strip()):
             out.append(finding("R11", "user story thiếu vai trò, việc hoặc lợi ích", item=feat.id))
         elif not _role_known(feat, actors):
@@ -110,7 +110,7 @@ def a06_rule_covered(ctx: KbContext, cfg: GuardConfig) -> list[Finding]:
     return [
         finding("A06", "RULE chưa được AC hoặc FEAT nào tham chiếu", item=r.id)
         for r in rules
-        if r.id not in cited
+        if r.id not in cited and r.kind == "business"
     ]
 
 

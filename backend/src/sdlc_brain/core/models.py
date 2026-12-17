@@ -123,6 +123,7 @@ class Rule(_Base):
     conditions: list[Claim] = []
     exceptions: list[Claim] = []
     no_known_exceptions: bool = False
+    kind: Literal["business", "technical"] = "business"
     examples: list[RuleExample] = []
     effective_from: str | None = None
     effective_to: str | None = None
@@ -155,6 +156,7 @@ class NonFunctional(BaseModel):
 class Feature(_Base):
     type: Literal["FEAT"] = "FEAT"
     priority: Literal["must", "should", "could", "wont"] | None = None
+    backlog: bool = False
     goal: Claim | None = None
     role: str
     want: str

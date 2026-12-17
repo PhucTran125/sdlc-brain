@@ -125,7 +125,7 @@ def test_docx_keeps_headings_lists_and_tables():
     segs = read_bytes("docx", "q.docx", make_docx())
     kinds = [s.kind for s in segs]
     assert kinds[0] == "heading" and "list_item" in kinds and "table_row" in kinds
-    assert any("Trưởng phòng | Duyệt đơn" in s.text for s in segs)
+    assert any("Trưởng phòng" in s.text and "Duyệt đơn" in s.text for s in segs)
     assert segs[-1].heading_path == ["Quy tắc duyệt đơn"]
 
 

@@ -13,6 +13,10 @@ from ..llm import LLMProvider
 from ..store import RawStore
 
 
+def _text_of(kind: str, data: bytes) -> str | None:
+    return data.decode("utf-8", errors="ignore") if kind in ("md", "txt", "note") else None
+
+
 def reassign_ids(segments: list[Segment], start: int) -> list[Segment]:
     return [s.model_copy(update={"id": f"S-{start + n:04d}"}) for n, s in enumerate(segments)]
 
@@ -70,7 +74,7 @@ def ingest_raw(
         sha256=valid.sha256,
         storage_uri=store.put(valid.sha256, data),
         size=valid.size,
-        source_rank=source_rank(valid.name, kind),
+        source_rank=source_rank(valid.name, kind, _text_of(kind, data)),
         uploaded_by=user,
     )
     session.add(raw)
