@@ -132,3 +132,11 @@ def test_meter_counts_calls_and_cost():
     provider.complete(Request(system="s", user="u"))
     provider.complete(Request(system="s", user="u2"))
     assert meter.calls == 2 and meter.usage.input_tokens == 2 and not meter.exceeded
+
+
+def test_segments_keep_reading_order_past_four_digits(db, project, store):
+    project.next_segment = 9998
+    raw = upload(db, store, project, "dai.md", b"mot\n\nhai\n\nba\n\nbon\n")
+    db.commit()
+    segments, _ = load_segments(db, [raw.id])
+    assert [s.id for s in segments] == ["S-9998", "S-9999", "S-10000", "S-10001"]

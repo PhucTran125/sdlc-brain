@@ -176,3 +176,16 @@ def test_git_config_requires_project_name(env):
     pid = make_project(client)
     resp = client.put(f"/api/projects/{pid}/git", json={"git_host": "github"})
     assert resp.status_code == 422
+
+
+def test_each_project_numbers_its_own_segments(env):
+    client, *_ = env
+    seen = []
+    for _ in range(2):
+        pid = make_project(client)
+        raws = upload(client, pid)
+        assert raws.status_code == 201
+        sub = submit(client, pid, [raws.json()[0]["id"]]).json()
+        [source] = client.get(f"/api/submissions/{sub['id']}/compare").json()["raws"]
+        seen.append([s["id"] for s in source["segments"]])
+    assert seen[0] == seen[1] and seen[0][0] == "S-0001"

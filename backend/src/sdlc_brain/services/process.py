@@ -26,6 +26,7 @@ STATUS_BY_VERDICT = {
     "FAIL": "needs_ba",
     "ESCALATED": "escalated",
 }
+UNFINISHED = {"received", "queued", "processing"}
 
 
 def _raw_ids(session: Session, sub_id: int) -> list[int]:
@@ -52,7 +53,7 @@ def _pending_answers(session: Session, sub: db.Submission, previous: Previous) -
         segs = session.execute(
             select(db.RawSegment)
             .where(db.RawSegment.raw_id == q.answer_raw_id)
-            .order_by(db.RawSegment.id)
+            .order_by(db.RawSegment.ordinal)
         ).scalars()
         seg = next((s for s in segs if f"{q.kb_id}:" in s.text), None)
         if seg is not None:
@@ -93,7 +94,11 @@ def _run(
     raw_ids = _raw_ids(session, sub.id)
     segments, ranks = load_segments(session, raw_ids)
     meter = Meter(budget_usd=settings.budget_usd_per_submission)
-    providers = factory(meter)
+    try:
+        providers = factory(meter)
+    except LLMError as exc:
+        _fail(session, sub.id, f"cấu hình AI chưa dùng được: {exc}")
+        return
     try:
         existing = _kb_ids(session, sub, hosts)
     except GitHostError as exc:
@@ -133,6 +138,13 @@ def _run(
     sub.error = None
 
 
+def abandon_submission(session: Session, sub_id: int, message: str) -> None:
+    sub = session.get(db.Submission, sub_id)
+    if sub is not None and sub.status in UNFINISHED:
+        sub.status = "error"
+        sub.error = message[:500]
+
+
 def process_submission(
     session: Session,
     sub_id: int,
@@ -142,7 +154,7 @@ def process_submission(
     hosts: HostFactory | None = None,
 ) -> None:
     sub = session.get(db.Submission, sub_id)
-    if sub is None or sub.status not in {"queued", "received", "processing"}:
+    if sub is None or sub.status not in UNFINISHED:
         return
     _run(session, sub, settings, factory, cfg, None, hosts)
 

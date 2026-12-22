@@ -73,3 +73,43 @@ def test_two_workers_never_claim_same_job(engine, db):
     [t.join() for t in threads]
     assert sorted(claimed) == sorted(set(claimed)) and len(claimed) == 20
     assert db.execute(select(Job).where(Job.status == "queued")).first() is None
+
+
+def make_stale(db):
+    db.execute(update(Job).values(locked_at=dt.datetime.now(dt.UTC) - dt.timedelta(seconds=1000)))
+    db.commit()
+
+
+def test_heartbeat_keeps_a_long_job_from_being_reclaimed(db):
+    job_id = queue.enqueue(db, "process", {})
+    db.commit()
+    attempt = queue.claim(db, "w1").attempts
+    make_stale(db)
+    assert queue.touch(db, job_id, attempt) is True
+    db.commit()
+    assert queue.claim(db, "w2", visibility_seconds=600) is None
+
+
+def test_worker_that_lost_its_job_cannot_finish_it(db):
+    job_id = queue.enqueue(db, "process", {})
+    db.commit()
+    first = queue.claim(db, "w1").attempts
+    make_stale(db)
+    second = queue.claim(db, "w1", visibility_seconds=600).attempts
+    db.commit()
+    assert queue.touch(db, job_id, first) is False
+    assert queue.complete(db, job_id, first) is False
+    assert queue.fail(db, job_id, "muộn", first) == "lost"
+    assert queue.complete(db, job_id, second) is True
+
+
+def test_job_that_keeps_killing_its_worker_is_buried(db):
+    job_id = queue.enqueue(db, "process", {}, max_attempts=1)
+    db.commit()
+    queue.claim(db, "w1")
+    make_stale(db)
+    assert queue.claim(db, "w2", visibility_seconds=600) is None
+    assert [j.id for j in queue.bury_stale(db, 600)] == [job_id]
+    db.commit()
+    job = db.get(Job, job_id)
+    assert job.status == "dead" and job.last_error

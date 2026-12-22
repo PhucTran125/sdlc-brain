@@ -6,7 +6,7 @@
 
 - Sống: `GET /healthz`. Sẵn sàng (kiểm DB): `GET /readyz`.
 - Đặc tả: `GET /openapi.json` (OpenAPI 3.1); bản chốt ở `docs/openapi.json`. Lỗi theo RFC 9457 (`application/problem+json`).
-- Có thể chạy nhiều `worker`; hàng đợi dùng `SKIP LOCKED`, job treo quá `KB_JOB_VISIBILITY_SECONDS` được nhận lại.
+- Có thể chạy nhiều `worker`; hàng đợi dùng `SKIP LOCKED`, worker gia hạn job đang chạy mỗi 1/3 `KB_JOB_VISIBILITY_SECONDS`, nên chỉ job của worker đã chết mới được nhận lại. Worker mất quyền giữ job thì kết quả của nó bị bỏ.
 
 ## Cấu hình (biến môi trường, tiền tố `KB_`)
 
@@ -62,4 +62,6 @@ Trang **Cài đặt AI** (admin) lưu profile, khóa và vai trò vào DB; worke
 | Lô "Lỗi: lỗi LLM" | Khóa sai, model từ chối hoặc hết hạn mức; xem log `worker`, sửa rồi "Chạy lại" |
 | Lô "Lỗi: vượt ngân sách" | Tăng `KB_BUDGET_USD_PER_SUBMISSION` hoặc giảm số file |
 | 403 "Origin không hợp lệ" | Đặt `KB_ALLOWED_ORIGINS` cho domain mà trình duyệt dùng |
-| Job `dead` | Xem `job.last_error`; tạo lại bằng nút "Chạy lại" |
+| Lô "Lỗi: cấu hình AI chưa dùng được" | Thiếu vai trò extractor, thiếu khóa hoặc sai `KB_SECRET_KEY`; sửa ở Cài đặt AI rồi "Chạy lại" |
+| Lô "Lỗi: lỗi khi xử lý (..., job #N)" | Job đã hết lượt thử (`dead`). Xem `job.last_error` và log `worker`, sửa rồi "Chạy lại" |
+| Bấm mở MR mà không có MR | Job `mr` lỗi chưa hiện trên giao diện; xem `job.last_error` |

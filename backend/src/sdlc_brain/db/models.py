@@ -64,8 +64,8 @@ class RawItem(Base):
 
 class RawSegment(Base):
     __tablename__ = "raw_segment"
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"), primary_key=True)
     id: Mapped[str] = mapped_column(String(20), primary_key=True)
-    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"))
     raw_id: Mapped[int] = mapped_column(ForeignKey("raw_item.id"), index=True)
     ordinal: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(20))
