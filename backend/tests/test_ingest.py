@@ -6,7 +6,7 @@ import zipfile
 import pytest
 from docx import Document
 from pypdf import PdfWriter
-from reportlab.pdfgen import canvas
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from sdlc_brain.ingest import NeedsVision, UploadRejected, read_bytes, validate_upload
 from sdlc_brain.ingest.pdf import NoTextLayer, pdf_segments
@@ -34,11 +34,22 @@ def make_docx():
 
 
 def make_pdf(text):
+    writer = PdfWriter()
+    page = writer.add_blank_page(612, 792)
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    fonts = DictionaryObject({NameObject("/F1"): writer._add_object(font)})
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): fonts})
+    stream = DecodedStreamObject()
+    stream.set_data(f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("ascii"))
+    page[NameObject("/Contents")] = writer._add_object(stream)
     buf = io.BytesIO()
-    pdf = canvas.Canvas(buf)
-    pdf.drawString(72, 720, text)
-    pdf.showPage()
-    pdf.save()
+    writer.write(buf)
     return buf.getvalue()
 
 
