@@ -54,7 +54,7 @@ def _raws_with_segments(session: Session, sub_id: int) -> list[RawWithSegments]:
         segments = session.execute(
             select(tables.RawSegment)
             .where(tables.RawSegment.raw_id == raw.id)
-            .order_by(tables.RawSegment.id)
+            .order_by(tables.RawSegment.ordinal)
         ).scalars()
         out.append(
             RawWithSegments(

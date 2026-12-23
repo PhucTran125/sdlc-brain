@@ -19,4 +19,4 @@ Dùng bảng `job` với trạng thái, số lần thử, `run_after`, `locked_b
 
 ## Hệ quả
 
-Một CSDL duy nhất, giao dịch chung với dữ liệu nghiệp vụ. Phải tự viết thử lại có lùi dần và thu hồi job của worker chết. Không scale ngang vô hạn, chấp nhận ở quy mô này.
+Một CSDL duy nhất, giao dịch chung với dữ liệu nghiệp vụ. Phải tự viết thử lại có lùi dần, gia hạn job đang chạy và thu hồi job của worker chết. Không scale ngang vô hạn, chấp nhận ở quy mô này.

@@ -104,7 +104,7 @@ def load_segments(session: Session, raw_ids: list[int]) -> tuple[list[Segment], 
         select(RawSegment, RawItem)
         .join(RawItem, RawItem.id == RawSegment.raw_id)
         .where(RawSegment.raw_id.in_(raw_ids))
-        .order_by(RawSegment.id)
+        .order_by(RawSegment.raw_id, RawSegment.ordinal)
     ).all()
     segments = [
         Segment(
