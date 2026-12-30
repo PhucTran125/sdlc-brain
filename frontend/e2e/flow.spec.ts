@@ -72,6 +72,7 @@ for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+    await expect(page.getByText("Quản trị", { exact: true })).toBeHidden();
     for (const name of ["Dự án", "Cài đặt AI"]) {
       const link = page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name });
       expect((await link.boundingBox())?.height).toBeLessThanOrEqual(44);
