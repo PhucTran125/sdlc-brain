@@ -3,7 +3,7 @@
 import { Files, Layers, Play } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StatusBadge, VerdictBadge } from "@/components/Badge";
 import { GitSettings } from "@/components/GitSettings";
 import { Upload } from "@/components/Upload";
@@ -79,13 +79,19 @@ export default function ProjectPage() {
   const [error, setError] = useState<string | null>(null);
   const fetchAll = useCallback(async () => {
     const path = { params: { path: { project_id: projectId } } };
-    const [raws, subs] = await Promise.all([
+    const [project, raws, subs] = await Promise.all([
+      unwrap(api.GET("/api/projects/{project_id}", path)),
       unwrap(api.GET("/api/projects/{project_id}/raws", path)),
       unwrap(api.GET("/api/projects/{project_id}/submissions", path)),
     ]);
-    return { raws, subs };
+    return { project, raws, subs };
   }, [projectId]);
   const { data, error: loadError, reload } = usePolled(fetchAll, 5000);
+  const name = data?.project.name;
+
+  useEffect(() => {
+    document.title = name ? `${name} - SDLC Brain` : "SDLC Brain";
+  }, [name]);
 
   function toggle(id: number) {
     const next = new Set(picked);
@@ -107,7 +113,7 @@ export default function ProjectPage() {
 
   return (
     <div className="space-y-6">
-      <PageHead title="Hộp tiếp nhận" hint="Tải tài liệu thô lên, chọn file rồi chuẩn hóa thành mục tri thức có nguồn kiểm được." />
+      <PageHead eyebrow="Hộp tiếp nhận" title={name ?? "Dự án"} hint="Tải tài liệu thô lên, chọn file rồi chuẩn hóa thành mục tri thức có nguồn kiểm được." />
       <Alert message={error ?? loadError} />
       <Upload
         projectId={projectId}
@@ -141,7 +147,9 @@ export default function ProjectPage() {
           <SubmissionTable subs={data.subs} />
         )}
       </Card>
-      <GitSettings projectId={projectId} />
+      <div id="kho-git" className="scroll-mt-32">
+        {data ? <GitSettings key={data.project.id} project={data.project} onSaved={reload} /> : <Skeleton className="h-40" />}
+      </div>
     </div>
   );
 }

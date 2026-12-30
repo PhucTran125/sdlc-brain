@@ -1,16 +1,17 @@
 "use client";
 
 import { ExternalLink, GitPullRequest, RefreshCw, RotateCcw } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
-import { api, problemText, type Submission } from "@/lib/api";
+import { api, problemText, type Project, type Submission } from "@/lib/api";
 import { Button } from "./ui/Button";
 import { Card, CardHead } from "./ui/Card";
 import { Alert, Notice } from "./ui/Feedback";
 
-type Props = { submission: Submission; onChanged: () => void };
+type Props = { submission: Submission; project: Project; onChanged: () => void };
 type Action = "merge-request" | "sync-review" | "retry";
 
-export function ReviewPanel({ submission, onChanged }: Props) {
+export function ReviewPanel({ submission, project, onChanged }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +46,13 @@ export function ReviewPanel({ submission, onChanged }: Props) {
             Cập nhật trạng thái
           </Button>
         </div>
+      ) : ["passed", "warned"].includes(submission.status) && project.git_host === "none" ? (
+        <p className="text-sm">
+          Dự án chưa có kho tri thức trên Git nên chưa mở được MR.{" "}
+          <Link className="font-medium text-primary underline underline-offset-2" href={`/projects/${project.id}#kho-git`}>
+            Cài kho Git
+          </Link>
+        </p>
       ) : ["passed", "warned"].includes(submission.status) ? (
         <Button disabled={busy} onClick={() => void run("merge-request")}>
           <GitPullRequest aria-hidden className="size-4" />

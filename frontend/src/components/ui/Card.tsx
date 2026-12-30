@@ -19,10 +19,13 @@ export function CardHead({ title, id, hint, action }: HeadProps) {
   );
 }
 
-export function PageHead({ title, hint, action }: { title: string; hint?: ReactNode; action?: ReactNode }) {
+type PageHeadProps = { title: string; eyebrow?: ReactNode; hint?: ReactNode; action?: ReactNode };
+
+export function PageHead({ title, eyebrow, hint, action }: PageHeadProps) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
+        {eyebrow ? <p className="mb-1 text-sm font-medium text-muted">{eyebrow}</p> : null}
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {hint ? <p className="mt-1 text-sm text-muted">{hint}</p> : null}
       </div>

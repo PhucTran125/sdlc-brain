@@ -2,15 +2,18 @@
 
 import { GitBranch } from "lucide-react";
 import { useState } from "react";
-import { api, problemText } from "@/lib/api";
+import { api, problemText, type Project } from "@/lib/api";
 import { Button } from "./ui/Button";
 import { Card, CardHead } from "./ui/Card";
 import { Alert, Notice } from "./ui/Feedback";
 import { Field, Input, Select } from "./ui/Field";
 
-export function GitSettings({ projectId }: { projectId: number }) {
-  const [host, setHost] = useState<"none" | "gitlab" | "github">("github");
-  const [project, setProject] = useState("");
+type Host = "none" | "gitlab" | "github";
+type Props = { project: Project; onSaved: () => void };
+
+export function GitSettings({ project, onSaved }: Props) {
+  const [host, setHost] = useState<Host>(project.git_host === "none" ? "github" : (project.git_host as Host));
+  const [repo, setRepo] = useState(project.git_project ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -19,11 +22,12 @@ export function GitSettings({ projectId }: { projectId: number }) {
     setError(null);
     setSaved(false);
     const { error: err } = await api.PUT("/api/projects/{project_id}/git", {
-      params: { path: { project_id: projectId } },
-      body: { git_host: host, git_project: host === "none" ? null : project },
+      params: { path: { project_id: project.id } },
+      body: { git_host: host, git_project: host === "none" ? null : repo },
     });
     if (err) return setError(problemText(err));
     setSaved(true);
+    onSaved();
   }
 
   return (
@@ -32,14 +36,14 @@ export function GitSettings({ projectId }: { projectId: number }) {
       <Alert message={error} />
       <form className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end" onSubmit={save}>
         <Field id="git-host" label="Git host">
-          <Select id="git-host" value={host} onChange={(e) => setHost(e.target.value as typeof host)}>
+          <Select id="git-host" value={host} onChange={(e) => setHost(e.target.value as Host)}>
             <option value="none">Chưa cấu hình</option>
             <option value="github">GitHub</option>
             <option value="gitlab">GitLab</option>
           </Select>
         </Field>
         <Field id="git-project" label="Kho (ví dụ nhom/kb-tri-thuc)">
-          <Input id="git-project" disabled={host === "none"} value={project} onChange={(e) => setProject(e.target.value)} />
+          <Input id="git-project" disabled={host === "none"} value={repo} onChange={(e) => setRepo(e.target.value)} />
         </Field>
         <Button type="submit">
           <GitBranch aria-hidden className="size-4" />

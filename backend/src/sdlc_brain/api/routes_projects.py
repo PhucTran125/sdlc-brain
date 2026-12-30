@@ -75,6 +75,11 @@ def list_projects(session: SessionDep, user: UserDep) -> list[tables.Project]:
     return list(session.execute(select(tables.Project).order_by(tables.Project.id)).scalars())
 
 
+@router.get("/projects/{project_id}", response_model=ProjectOut)
+def read_project(project_id: int, session: SessionDep, user: UserDep) -> tables.Project:
+    return project_or_404(session, project_id)
+
+
 def _vision(request: Request, settings: Settings) -> LLMProvider | None:
     factory: ProviderFactory | None = request.app.state.providers
     if factory is None:

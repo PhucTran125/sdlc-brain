@@ -30,21 +30,26 @@ export const TYPE_LABEL: Record<string, string> = {
   Q: "Câu hỏi",
 };
 
-export type Piece = { kind: "text"; text: string } | { kind: "segment"; id: string };
+export type Piece = { kind: "text"; text: string } | { kind: "strong"; text: string } | { kind: "segment"; id: string };
 
-const TAG = /\[(S-\d{4,})\]/g;
+const INLINE = /\[(S-\d{4,})\]|\*\*(?=\S)([^*]*[^\s*])\*\*/g;
 
-export function splitSegmentTags(line: string): Piece[] {
+export function splitInline(line: string): Piece[] {
   const pieces: Piece[] = [];
   let last = 0;
-  for (const match of line.matchAll(TAG)) {
+  for (const match of line.matchAll(INLINE)) {
     const start = match.index ?? 0;
     if (start > last) pieces.push({ kind: "text", text: line.slice(last, start) });
-    pieces.push({ kind: "segment", id: match[1] ?? "" });
+    pieces.push(match[1] ? { kind: "segment", id: match[1] } : { kind: "strong", text: match[2] ?? "" });
     last = start + match[0].length;
   }
   if (last < line.length) pieces.push({ kind: "text", text: line.slice(last) });
   return pieces;
+}
+
+export function bodyLines(body: string, title: string): string[] {
+  const lines = body.split("\n").filter((line) => line.trim() !== "");
+  return lines[0] === `# ${title}` ? lines.slice(1) : lines;
 }
 
 export function itemsCiting(items: { kb_id: string; sources: { segment_id: string }[] }[], segmentId: string): string[] {

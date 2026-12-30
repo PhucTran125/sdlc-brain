@@ -19,7 +19,7 @@ test("BA đẩy tài liệu, xem đối chiếu và báo cáo guard", async ({ p
   await page.getByLabel("Tên dự án mới").fill("Duyệt đơn demo");
   await page.getByRole("button", { name: "Tạo dự án" }).click();
   await page.getByRole("link", { name: "Duyệt đơn demo" }).first().click();
-  await expect(page.getByRole("heading", { name: "Hộp tiếp nhận" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Duyệt đơn demo" })).toBeVisible();
 
   await page.setInputFiles("#chon-file", intake);
   await expect(page.getByRole("cell", { name: "Đã đọc" })).toBeVisible();
@@ -37,6 +37,10 @@ test("BA đẩy tài liệu, xem đối chiếu và báo cáo guard", async ({ p
   await expect(page.locator("[data-item][data-on]")).toHaveCount(1);
   await expect(page.locator("[data-seg][data-on]").first()).toBeVisible();
   await expectAccessible(page, "đối chiếu hai bên");
+  const result = page.getByRole("region", { name: "Các mục tri thức đã chuẩn hóa" });
+  await expect(result).not.toContainText("**");
+  await expect(result.locator("strong", { hasText: "Given" }).first()).toBeVisible();
+  await expect(page.locator("#item-TERM-don-nong").getByRole("heading", { name: "đơn nóng" })).toHaveCount(1);
 
   await page.getByRole("tab", { name: "Báo cáo guard" }).click();
   await expect(page.getByRole("table", { name: "Phát hiện của guard" })).toBeVisible();
@@ -45,7 +49,47 @@ test("BA đẩy tài liệu, xem đối chiếu và báo cáo guard", async ({ p
   await page.getByRole("tab", { name: /Câu hỏi cho BA/ }).click();
   await expect(page.getByText("Ngưỡng 5 triệu tính trước hay sau thuế").first()).toBeVisible();
   await expectAccessible(page, "câu hỏi cho BA");
+
+  const openMr = page.getByRole("button", { name: "Mở MR để BA duyệt trên Git" });
+  await expect(page.getByText("Dự án chưa có kho tri thức trên Git")).toBeVisible();
+  await expect(openMr).toHaveCount(0);
+  const batch = page.url();
+  await page.getByRole("link", { name: "Cài kho Git" }).click();
+  await page.getByLabel("Kho (ví dụ nhom/kb-tri-thuc)").fill("nhom/kb");
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await expect(page.getByText("Đã lưu cấu hình Git.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Kho (ví dụ nhom/kb-tri-thuc)")).toHaveValue("nhom/kb");
+  await page.goto(batch);
+  await expect(openMr).toBeEnabled();
+  await page.getByRole("link", { name: "Duyệt đơn demo" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Duyệt đơn demo" })).toBeVisible();
 });
+
+for (const width of [320, 375]) {
+  test(`thanh menu nằm gọn một dòng ở màn hình ${width}px, kể cả khi đã đăng nhập`, async ({ page }) => {
+    await page.route("**/api/auth/me", (route) => route.fulfill({ json: { user: "an", auth_mode: "oauth", is_admin: true } }));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+    for (const name of ["Dự án", "Cài đặt AI"]) {
+      const link = page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name });
+      expect((await link.boundingBox())?.height).toBeLessThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expectAccessible(page, `menu ${width}px`);
+  });
+
+  test(`trang dự án không tràn ngang ở màn hình ${width}px`, async ({ page }) => {
+    const created = await page.request.post("/api/projects", { data: { name: "Dự án trên điện thoại" } });
+    const { id } = (await created.json()) as { id: number };
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/projects/${id}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Dự án trên điện thoại" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Lưu", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
 
 test("file sai định dạng bị từ chối rõ ràng", async ({ page }) => {
   await page.goto("/");

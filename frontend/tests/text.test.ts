@@ -1,19 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { itemsCiting, splitSegmentTags, TERMINAL } from "../src/lib/text";
+import { bodyLines, itemsCiting, splitInline, TERMINAL } from "../src/lib/text";
 
-describe("splitSegmentTags", () => {
+describe("splitInline", () => {
   it("tách thẻ đoạn nguồn khỏi văn bản", () => {
-    expect(splitSegmentTags("Đơn trên 5 triệu [S-0008] cần duyệt")).toEqual([
+    expect(splitInline("Đơn trên 5 triệu [S-0008] cần duyệt")).toEqual([
       { kind: "text", text: "Đơn trên 5 triệu " },
       { kind: "segment", id: "S-0008" },
       { kind: "text", text: " cần duyệt" },
     ]);
   });
   it("giữ nguyên dòng không có thẻ", () => {
-    expect(splitSegmentTags("không có thẻ")).toEqual([{ kind: "text", text: "không có thẻ" }]);
+    expect(splitInline("không có thẻ")).toEqual([{ kind: "text", text: "không có thẻ" }]);
   });
   it("không nhận thẻ sai định dạng", () => {
-    expect(splitSegmentTags("[S-1] [abc]")).toEqual([{ kind: "text", text: "[S-1] [abc]" }]);
+    expect(splitInline("[S-1] [abc]")).toEqual([{ kind: "text", text: "[S-1] [abc]" }]);
+  });
+  it("tách chữ đậm và bỏ dấu sao", () => {
+    expect(splitInline("- **Given** Đơn nháp [S-0009]")).toEqual([
+      { kind: "text", text: "- " },
+      { kind: "strong", text: "Given" },
+      { kind: "text", text: " Đơn nháp " },
+      { kind: "segment", id: "S-0009" },
+    ]);
+  });
+  it("giữ dấu sao không thành cặp", () => {
+    expect(splitInline("mật khẩu ** và 2**3")).toEqual([{ kind: "text", text: "mật khẩu ** và 2**3" }]);
+  });
+});
+
+describe("bodyLines", () => {
+  it("bỏ dòng trống và tiêu đề đã hiện ở đầu thẻ", () => {
+    expect(bodyLines("\n# đơn nóng\n\n## Định nghĩa\nĐơn cần giao gấp\n", "đơn nóng")).toEqual(["## Định nghĩa", "Đơn cần giao gấp"]);
+  });
+  it("giữ tiêu đề khác với tên mục", () => {
+    expect(bodyLines("# Tên khác\nnội dung", "đơn nóng")).toEqual(["# Tên khác", "nội dung"]);
   });
 });
 

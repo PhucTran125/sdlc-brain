@@ -1,6 +1,7 @@
 "use client";
 
 import { Activity, Coins, Gauge, Repeat } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { StatusBadge, VerdictBadge } from "@/components/Badge";
@@ -30,7 +31,7 @@ function Stat({ icon: Icon, label, children }: { icon: typeof Activity; label: s
 
 export default function SubmissionPage() {
   const id = Number(useParams<{ id: string }>().id);
-  const { submission, compare, questions, error, reload } = useSubmission(id);
+  const { submission, project, compare, questions, error, reload } = useSubmission(id);
   const [tab, setTab] = useState<TabKey>("doi-chieu");
   const [segment, setSegment] = useState<string | null>(null);
   const [item, setItem] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export default function SubmissionPage() {
     document.title = submission ? `${submission.title} - SDLC Brain` : "SDLC Brain";
   }, [submission]);
 
-  if (!submission) {
+  if (!submission || !project) {
     return (
       <>
         <Alert message={error} />
@@ -55,7 +56,12 @@ export default function SubmissionPage() {
 
   return (
     <div className="space-y-6">
-      <PageHead title={submission.title} />
+      <PageHead
+        title={submission.title}
+        eyebrow={
+          <Link className="text-primary underline underline-offset-2" href={`/projects/${project.id}`}>{project.name}</Link>
+        }
+      />
       <Alert message={error} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
         <Stat icon={Activity} label="Trạng thái"><StatusBadge status={submission.status} /></Stat>
@@ -67,7 +73,7 @@ export default function SubmissionPage() {
         </Stat>
       </div>
       {running ? <Spinner label="Đang xử lý, trang tự cập nhật..." /> : null}
-      <ReviewPanel submission={submission} onChanged={reload} />
+      <ReviewPanel submission={submission} project={project} onChanged={reload} />
       <div>
         <Tabs
           label="Nội dung lô"
