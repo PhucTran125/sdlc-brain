@@ -49,7 +49,7 @@ export function Upload({ projectId, onDone }: Props) {
     <Card aria-labelledby="tai-len">
       <CardHead id="tai-len" title="Thêm tài liệu" hint="File được lưu nguyên bản, không bị sửa." />
       <Alert message={error} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div
           className={clsx(
             "flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-8 text-center transition-colors",

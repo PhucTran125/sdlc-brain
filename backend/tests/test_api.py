@@ -178,6 +178,17 @@ def test_git_config_requires_project_name(env):
     assert resp.status_code == 422
 
 
+def test_project_detail_returns_name_and_saved_git_config(env):
+    client, *_ = env
+    pid = make_project(client)
+    fresh = client.get(f"/api/projects/{pid}").json()
+    assert (fresh["name"], fresh["git_host"], fresh["git_project"]) == ("demo", "none", None)
+    client.put(f"/api/projects/{pid}/git", json={"git_host": "github", "git_project": "g/kb"})
+    saved = client.get(f"/api/projects/{pid}").json()
+    assert (saved["git_host"], saved["git_project"]) == ("github", "g/kb")
+    assert client.get("/api/projects/999999").status_code == 404
+
+
 def test_each_project_numbers_its_own_segments(env):
     client, *_ = env
     seen = []

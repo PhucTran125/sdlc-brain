@@ -36,6 +36,8 @@ class ProjectOut(Out):
     id: int
     name: str
     local_only: bool
+    git_host: str
+    git_project: str | None
     created_at: dt.datetime
 
 

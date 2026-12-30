@@ -23,10 +23,10 @@ export function Nav() {
   const me = useMe();
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-6 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-1 px-4 sm:gap-6 sm:px-6">
         <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
           <span className="rounded-lg bg-primary p-1.5 text-primary-fg"><Brain aria-hidden className="size-5" /></span>
-          SDLC Brain
+          <span className="sr-only sm:not-sr-only">SDLC Brain</span>
         </Link>
         <nav aria-label="Điều hướng chính" className="flex flex-1 gap-1">
           {LINKS.map(({ href, label, icon: Icon, match }) => (
@@ -35,11 +35,11 @@ export function Nav() {
               href={href}
               aria-current={match(path) ? "page" : undefined}
               className={clsx(
-                "flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium",
+                "flex min-h-10 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-sm font-medium sm:px-3",
                 match(path) ? "bg-info-bg text-info-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
               )}
             >
-              <Icon aria-hidden className="size-4" />
+              <Icon aria-hidden className="hidden size-4 shrink-0 sm:block" />
               {label}
             </Link>
           ))}
@@ -47,7 +47,7 @@ export function Nav() {
         {me && me.auth_mode === "oauth" ? (
           <div className="flex items-center gap-2 text-sm">
             <span className="hidden sm:inline">{me.user}</span>
-            {me.is_admin ? <Pill tone="info">Quản trị</Pill> : null}
+            {me.is_admin ? <Pill tone="info" className="hidden sm:inline-flex">Quản trị</Pill> : null}
             <button
               type="button"
               onClick={() => void logout()}

@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { Fragment, useEffect, useRef } from "react";
 import type { Compare, Draft } from "@/lib/api";
-import { itemsCiting, splitSegmentTags, TYPE_LABEL } from "@/lib/text";
+import { bodyLines, itemsCiting, splitInline, TYPE_LABEL } from "@/lib/text";
 import { Pill } from "./ui/Badge";
 
 type Props = {
@@ -17,9 +17,11 @@ type Props = {
 function Line({ line, onSegment }: { line: string; onSegment: (id: string) => void }) {
   return (
     <>
-      {splitSegmentTags(line).map((piece, n) =>
+      {splitInline(line).map((piece, n) =>
         piece.kind === "text" ? (
           <Fragment key={n}>{piece.text}</Fragment>
+        ) : piece.kind === "strong" ? (
+          <strong key={n} className="font-semibold">{piece.text}</strong>
         ) : (
           <button
             key={n}
@@ -37,7 +39,7 @@ function Line({ line, onSegment }: { line: string; onSegment: (id: string) => vo
 }
 
 function ItemBody({ draft, onSegment }: { draft: Draft; onSegment: (id: string) => void }) {
-  const lines = draft.body_md.split("\n").filter((l) => l.trim() !== "");
+  const lines = bodyLines(draft.body_md, draft.title);
   return (
     <div className="space-y-1 text-sm">
       {lines.map((line, n) =>
