@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from ..db import models as tables
 from ..ingest import UploadRejected
 from ..llm import LLMError, LLMProvider, Meter
+from ..services import audit
 from ..services.ingest import ingest_raw
 from ..services.providers import ProviderFactory
 from ..services.submissions import SubmissionError, create_submission
@@ -43,14 +44,7 @@ def create_project(body: ProjectIn, session: SessionDep, user: UserDep) -> table
     project = tables.Project(name=body.name, local_only=body.local_only)
     session.add(project)
     session.flush()
-    session.add(
-        tables.AuditEvent(
-            actor=user.code,
-            action="project.create",
-            subject_type="project",
-            subject_id=str(project.id),
-        )
-    )
+    audit.record(session, user, "project.create", "project", project.id)
     return project
 
 
@@ -61,15 +55,7 @@ def set_git(project_id: int, body: GitIn, session: SessionDep, user: UserDep) ->
         raise Problem(422, "cần git_project khi bật Git host")
     project.git_host = body.git_host
     project.git_project = body.git_project
-    session.add(
-        tables.AuditEvent(
-            actor=user.code,
-            action="project.git",
-            subject_type="project",
-            subject_id=str(project.id),
-            detail={"git_host": body.git_host},
-        )
-    )
+    audit.record(session, user, "project.git", "project", project.id, git_host=body.git_host)
     return project
 
 
@@ -101,7 +87,7 @@ def _ingest(
     project_id: int,
     name: str,
     data: bytes,
-    user: str,
+    user: tables.Account,
     kind: str | None = None,
 ) -> tables.RawItem:
     try:
@@ -138,7 +124,7 @@ def upload_raws(
     for upload in files:
         data = upload.file.read(settings.max_upload_bytes + 1)
         name = upload.filename or ""
-        out.append(_ingest(request, session, store, settings, project_id, name, data, user.code))
+        out.append(_ingest(request, session, store, settings, project_id, name, data, user))
     return out
 
 
@@ -155,7 +141,7 @@ def paste_note(
     project_or_404(session, project_id)
     name = f"{body.title.strip().replace('/', '-')}.md"
     return _ingest(
-        request, session, store, settings, project_id, name, body.text.encode(), user.code, "note"
+        request, session, store, settings, project_id, name, body.text.encode(), user, "note"
     )
 
 
@@ -178,7 +164,7 @@ def new_submission(
     project_or_404(session, project_id)
     try:
         return create_submission(
-            session, project_id=project_id, raw_ids=body.raw_ids, title=body.title, user=user.code
+            session, project_id=project_id, raw_ids=body.raw_ids, title=body.title, user=user
         )
     except SubmissionError as exc:
         raise Problem(400, str(exc)) from exc

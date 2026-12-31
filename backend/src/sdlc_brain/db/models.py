@@ -18,13 +18,17 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 Json = JSON().with_variant(JSONB(), "postgresql")
 
 
 class Base(DeclarativeBase):
     pass
+
+
+def account_column() -> Mapped[int | None]:
+    return mapped_column(ForeignKey("account.id"), nullable=True)
 
 
 def now_column() -> Mapped[dt.datetime]:
@@ -85,6 +89,7 @@ class RawItem(Base):
     size: Mapped[int] = mapped_column(BigInteger)
     source_rank: Mapped[int] = mapped_column(Integer, default=3)
     uploaded_by: Mapped[str] = mapped_column(String(200))
+    uploaded_by_id: Mapped[int | None] = account_column()
     parse_status: Mapped[str] = mapped_column(String(20), default="pending")
     parse_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[dt.datetime] = now_column()
@@ -115,6 +120,7 @@ class Submission(Base):
     mr_iid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     mr_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_by: Mapped[str] = mapped_column(String(200))
+    created_by_id: Mapped[int | None] = account_column()
     tokens_in: Mapped[int] = mapped_column(BigInteger, default=0)
     tokens_out: Mapped[int] = mapped_column(BigInteger, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
@@ -123,6 +129,13 @@ class Submission(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+    creator: Mapped[Account | None] = relationship(
+        foreign_keys="Submission.created_by_id", lazy="selectin"
+    )
+
+    @property
+    def created_by_name(self) -> str:
+        return self.creator.name if self.creator else self.created_by
 
 
 class SubmissionRaw(Base):
@@ -234,6 +247,7 @@ class AuditEvent(Base):
     __tablename__ = "audit_event"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     actor: Mapped[str] = mapped_column(String(200))
+    actor_id: Mapped[int | None] = account_column()
     action: Mapped[str] = mapped_column(String(50))
     subject_type: Mapped[str] = mapped_column(String(30))
     subject_id: Mapped[str] = mapped_column(String(50))

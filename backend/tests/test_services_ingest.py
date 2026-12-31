@@ -8,6 +8,7 @@ from sdlc_brain.llm import Request, Usage
 from sdlc_brain.llm.budget import BudgetExceeded, Meter, MeteredProvider, cost_of
 from sdlc_brain.llm.fake import FakeProvider
 from sdlc_brain.llm.profile import Pricing, Profile
+from sdlc_brain.services.accounts import dev_account
 from sdlc_brain.services.ingest import ingest_raw, load_segments, reassign_ids
 from sdlc_brain.store import LocalRawStore
 
@@ -32,7 +33,13 @@ def store(tmp_path):
 
 def upload(db, store, project, name, data):
     return ingest_raw(
-        db, store, project_id=project.id, name=name, data=data, user="ba1", max_bytes=LIMIT
+        db,
+        store,
+        project_id=project.id,
+        name=name,
+        data=data,
+        user=dev_account(db, "ba1"),
+        max_bytes=LIMIT,
     )
 
 

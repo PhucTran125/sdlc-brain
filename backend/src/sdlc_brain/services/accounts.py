@@ -8,12 +8,13 @@ import secrets
 import unicodedata
 from functools import lru_cache
 
-from sqlalchemy import delete, select
+from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from ..db.models import Account, AuthSession
+from ..db.models import Account, AuditEvent, AuthSession, RawItem, Submission
 from ..passwords import hash_password, temporary_password, verify_password, weakness
+from . import audit
 
 CODE_LENGTH = 50
 NAME_LENGTH = 200
@@ -229,3 +230,26 @@ def rescue_admin(session: Session, code: str, name: str | None) -> tuple[Account
     if name is not None:
         account.name = clean_name(name)
     return account, reset_password(session, account)
+
+
+def link_old_name(session: Session, old: str, code: str) -> dict[str, int]:
+    account = by_code(session, code)
+    if account is None:
+        raise AccountError(f"Không có tài khoản {code}")
+    if old == audit.SYSTEM:
+        raise AccountError("Không nối được các việc do hệ thống tự làm")
+    linked: dict[str, int] = {}
+    for table, name, ident in (
+        (Submission, "created_by", "created_by_id"),
+        (RawItem, "uploaded_by", "uploaded_by_id"),
+        (AuditEvent, "actor", "actor_id"),
+    ):
+        done = session.execute(
+            update(table)
+            .where(getattr(table, name) == old, getattr(table, ident).is_(None))
+            .values({ident: account.id})
+        )
+        assert isinstance(done, CursorResult)
+        linked[table.__tablename__] = done.rowcount
+    audit.record(session, None, "account.link", "account", account.id, old=old, linked=linked)
+    return linked

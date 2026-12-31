@@ -9,6 +9,7 @@ from ..db import models as db
 from ..db import queue
 from ..ingest import UploadRejected
 from ..store import RawStore
+from . import audit
 from .ingest import ingest_raw
 
 ANSWERABLE = {"needs_ba", "escalated"}
@@ -18,20 +19,8 @@ class SubmissionError(Exception):
     pass
 
 
-def _audit(session: Session, user: str, action: str, sub: db.Submission, **detail: object) -> None:
-    session.add(
-        db.AuditEvent(
-            actor=user,
-            action=action,
-            subject_type="submission",
-            subject_id=str(sub.id),
-            detail=dict(detail),
-        )
-    )
-
-
 def create_submission(
-    session: Session, *, project_id: int, raw_ids: list[int], title: str, user: str
+    session: Session, *, project_id: int, raw_ids: list[int], title: str, user: db.Account
 ) -> db.Submission:
     if not raw_ids:
         raise SubmissionError("bài nộp cần ít nhất một file")
@@ -40,13 +29,21 @@ def create_submission(
     ).scalars()
     if set(found) != set(raw_ids):
         raise SubmissionError("có file không thuộc dự án")
-    sub = db.Submission(project_id=project_id, title=title, created_by=user, status="queued")
+    sub = db.Submission(
+        project_id=project_id,
+        title=title,
+        created_by=user.code,
+        created_by_id=user.id,
+        status="queued",
+    )
     session.add(sub)
     session.flush()
     for raw_id in sorted(set(raw_ids)):
         session.add(db.SubmissionRaw(submission_id=sub.id, raw_id=raw_id))
     queue.enqueue(session, "process", {"submission_id": sub.id})
-    _audit(session, user, "submission.create", sub, raws=sorted(set(raw_ids)))
+    audit.record(
+        session, user, "submission.create", "submission", sub.id, raws=sorted(set(raw_ids))
+    )
     return sub
 
 
@@ -62,7 +59,7 @@ def submit_answers(
     *,
     submission_id: int,
     answers: dict[str, str],
-    user: str,
+    user: db.Account,
     max_bytes: int,
 ) -> db.Submission:
     sub = session.get(db.Submission, submission_id, with_for_update=True)
@@ -102,11 +99,11 @@ def submit_answers(
         rows[kb_id].answer_text = text
     sub.status = "queued"
     queue.enqueue(session, "repair", {"submission_id": sub.id})
-    _audit(session, user, "submission.answer", sub, questions=sorted(clean))
+    audit.record(session, user, "submission.answer", "submission", sub.id, questions=sorted(clean))
     return sub
 
 
-def retry_submission(session: Session, submission_id: int, user: str) -> db.Submission:
+def retry_submission(session: Session, submission_id: int, user: db.Account) -> db.Submission:
     sub = session.get(db.Submission, submission_id, with_for_update=True)
     if sub is None or sub.status != "error":
         raise SubmissionError("chỉ chạy lại được bài nộp bị lỗi")
@@ -114,5 +111,5 @@ def retry_submission(session: Session, submission_id: int, user: str) -> db.Subm
     sub.error = None
     kind = "repair" if sub.round > 0 else "process"
     queue.enqueue(session, kind, {"submission_id": sub.id})
-    _audit(session, user, "submission.retry", sub)
+    audit.record(session, user, "submission.retry", "submission", sub.id)
     return sub

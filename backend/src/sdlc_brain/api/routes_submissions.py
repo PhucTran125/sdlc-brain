@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from ..db import models as tables
 from ..db import queue
 from ..githost import GitHostError
+from ..services import audit
 from ..services.mr import HostFactory, MergeRequestError, sync_review
 from ..services.submissions import SubmissionError, retry_submission, submit_answers
 from .deps import AiDep, GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, submission_or_404
@@ -143,7 +144,7 @@ def answer(
             store,
             submission_id=submission_id,
             answers=body.answers,
-            user=user.code,
+            user=user,
             max_bytes=settings.max_upload_bytes,
         )
     except SubmissionError as exc:
@@ -153,7 +154,7 @@ def answer(
 @router.post("/{submission_id}/retry", response_model=SubmissionOut, dependencies=[AiDep])
 def retry(submission_id: int, session: SessionDep, user: UserDep) -> tables.Submission:
     try:
-        return retry_submission(session, submission_id, user.code)
+        return retry_submission(session, submission_id, user)
     except SubmissionError as exc:
         raise Problem(409, str(exc)) from exc
 
@@ -169,14 +170,7 @@ def request_merge_request(
     if project is None or project.git_host == "none":
         raise Problem(409, "dự án chưa cấu hình Git host")
     queue.enqueue(session, "mr", {"submission_id": sub.id})
-    session.add(
-        tables.AuditEvent(
-            actor=user.code,
-            action="mr.request",
-            subject_type="submission",
-            subject_id=str(sub.id),
-        )
-    )
+    audit.record(session, user, "mr.request", "submission", sub.id)
     return sub
 
 

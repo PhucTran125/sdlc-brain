@@ -20,6 +20,7 @@ def record(
     session.add(
         AuditEvent(
             actor=actor.code if actor else SYSTEM,
+            actor_id=actor.id if actor else None,
             action=action,
             subject_type=subject_type,
             subject_id=str(subject_id),

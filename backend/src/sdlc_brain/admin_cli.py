@@ -25,6 +25,19 @@ def create_admin(args: argparse.Namespace) -> int:
     return 0
 
 
+def link_user(args: argparse.Namespace) -> int:
+    try:
+        with session_scope(get_engine()) as session:
+            linked = accounts.link_old_name(session, args.old, args.code)
+    except accounts.AccountError as exc:
+        print(f"Lỗi: {exc}", file=sys.stderr)
+        return 1
+    print(f"Đã nối {sum(linked.values())} bản ghi của {args.old} về {args.code}")
+    for table, count in linked.items():
+        print(f"- {table}: {count}")
+    return 0
+
+
 def add_commands(sub: Any) -> None:
     admin = sub.add_parser(
         "create-admin", help="tạo quản trị hệ thống, hoặc mở khóa và cấp lại mật khẩu"
@@ -32,3 +45,7 @@ def add_commands(sub: Any) -> None:
     admin.add_argument("code", help="mã nhân viên")
     admin.add_argument("--name", default=None, help="họ tên, bắt buộc với tài khoản mới")
     admin.set_defaults(handler=create_admin)
+    link = sub.add_parser("link-user", help="nối dữ liệu mang tên cũ về một tài khoản")
+    link.add_argument("old", help="tên cũ, đúng như đã lưu")
+    link.add_argument("code", help="mã nhân viên")
+    link.set_defaults(handler=link_user)

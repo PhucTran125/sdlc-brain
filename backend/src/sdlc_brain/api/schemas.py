@@ -81,6 +81,7 @@ class SubmissionOut(Out):
     cost_usd: float
     error: str | None
     created_by: str
+    created_by_name: str
     created_at: dt.datetime
     updated_at: dt.datetime | None
 

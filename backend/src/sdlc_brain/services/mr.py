@@ -13,6 +13,7 @@ from ..db import models as tables
 from ..githost import GitHost, GitHostError, host_for
 from ..guard.findings import Finding
 from ..settings import Settings
+from . import audit
 from .ingest import load_segments
 from .persist import load_findings, load_items
 
@@ -102,14 +103,15 @@ def open_merge_request(session: Session, sub_id: int, host: GitHost | None) -> N
     except GitHostError as exc:
         raise MergeRequestError(str(exc)) from exc
     sub.branch, sub.mr_iid, sub.mr_url, sub.status = branch, review.number, review.url, "mr_opened"
-    session.add(
-        tables.AuditEvent(
-            actor="system",
-            action="mr.open",
-            subject_type="submission",
-            subject_id=str(sub.id),
-            detail={"branch": branch, "commit": commit.sha, "base": commit.base_sha},
-        )
+    audit.record(
+        session,
+        None,
+        "mr.open",
+        "submission",
+        sub.id,
+        branch=branch,
+        commit=commit.sha,
+        base=commit.base_sha,
     )
 
 
