@@ -18,7 +18,15 @@ from ..services.providers import ProviderFactory, server_factory
 from ..settings import Settings, get_settings
 from ..store import LocalRawStore, RawStore
 from ..telemetry import configure_tracing
-from . import health, problems, routes_accounts, routes_auth, routes_projects, routes_submissions
+from . import (
+    health,
+    problems,
+    routes_accounts,
+    routes_auth,
+    routes_members,
+    routes_projects,
+    routes_submissions,
+)
 from .ratelimit import Limiter
 
 log = logging.getLogger("sdlc_brain.api")
@@ -75,6 +83,7 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(routes_projects.router)
+    app.include_router(routes_members.router)
     app.include_router(routes_auth.router)
     app.include_router(routes_accounts.router)
     app.include_router(routes_submissions.router)

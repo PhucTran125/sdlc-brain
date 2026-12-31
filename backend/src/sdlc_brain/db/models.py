@@ -41,6 +41,7 @@ class Account(Base):
     code: Mapped[str] = mapped_column(String(50))
     code_key: Mapped[str] = mapped_column(String(150), unique=True)
     name: Mapped[str] = mapped_column(String(200))
+    search_key: Mapped[str] = mapped_column(String(800))
     password_hash: Mapped[str | None] = mapped_column(String(300), nullable=True)
     temp_password_until: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

@@ -61,6 +61,16 @@ def clean_name(raw: str) -> str:
     return name
 
 
+def search_text(raw: str) -> str:
+    plain = unicodedata.normalize("NFKD", raw).casefold().replace("đ", "d")
+    return "".join(c for c in plain if not unicodedata.combining(c)).strip()
+
+
+def _rename(account: Account, name: str) -> None:
+    account.name = clean_name(name)
+    account.search_key = search_text(f"{account.code} {account.name}")
+
+
 def by_code(session: Session, code: str) -> Account | None:
     return session.execute(
         select(Account).where(Account.code_key == code_key(code))
@@ -83,10 +93,10 @@ def create_account(
     account = Account(
         code=clean,
         code_key=code_key(clean),
-        name=clean_name(name),
         is_admin=is_admin,
         is_active=True,
     )
+    _rename(account, name)
     plain = give_temporary_password(account)
     session.add(account)
     session.flush()
@@ -176,7 +186,14 @@ def dev_account(session: Session, code: str) -> Account:
         return found
     session.execute(
         insert(Account)
-        .values(code=code, code_key=code_key(code), name=code, is_admin=True, is_active=True)
+        .values(
+            code=code,
+            code_key=code_key(code),
+            name=code,
+            search_key=search_text(code),
+            is_admin=True,
+            is_active=True,
+        )
         .on_conflict_do_nothing(index_elements=[Account.code_key])
     )
     return session.execute(select(Account).where(Account.code_key == code_key(code))).scalar_one()
@@ -210,7 +227,7 @@ def update_account(
     if is_admin is False or is_active is False:
         _keep_one_admin(session, account)
     if name is not None:
-        account.name = clean_name(name)
+        _rename(account, name)
     if is_admin is not None:
         account.is_admin = is_admin
     if is_active is not None:
@@ -228,7 +245,7 @@ def rescue_admin(session: Session, code: str, name: str | None) -> tuple[Account
         return create_account(session, code=code, name=name, is_admin=True)
     account.is_admin = account.is_active = True
     if name is not None:
-        account.name = clean_name(name)
+        _rename(account, name)
     return account, reset_password(session, account)
 
 

@@ -35,6 +35,7 @@ from .schemas import (
     GitIn,
     ProjectGitOut,
     ProjectIn,
+    ProjectNameIn,
     ProjectOut,
     RawOut,
     SubmissionIn,
@@ -78,6 +79,17 @@ def create_project(
     session.add(project)
     session.flush()
     audit.record(session, user, "project.create", "project", project.id)
+    return _project_out(request, session, user, project)
+
+
+@router.put("/projects/{project_id}", response_model=ProjectOut)
+def rename_project(
+    body: ProjectNameIn, request: Request, project: CanConfigure, session: SessionDep, user: UserDep
+) -> ProjectOut:
+    audit.record(
+        session, user, "project.rename", "project", project.id, before=project.name, after=body.name
+    )
+    project.name = body.name
     return _project_out(request, session, user, project)
 
 

@@ -31,7 +31,13 @@ EXPECTED = {
     ("POST", "/api/accounts/{account_id}/reset-password"): ADMIN,
     ("GET", "/api/projects"): SIGNED_IN,
     ("POST", "/api/projects"): ADMIN,
+    ("GET", "/api/roles"): SIGNED_IN,
     ("GET", PROJECT): P.VIEW,
+    ("PUT", PROJECT): P.CONFIGURE,
+    ("GET", f"{PROJECT}/members"): P.MEMBERS_VIEW,
+    ("PUT", f"{PROJECT}/members/{{account_id}}"): P.MEMBERS_EDIT,
+    ("DELETE", f"{PROJECT}/members/{{account_id}}"): P.MEMBERS_EDIT,
+    ("GET", f"{PROJECT}/candidates"): P.MEMBERS_EDIT,
     ("PUT", f"{PROJECT}/git"): P.CONFIGURE,
     ("GET", f"{PROJECT}/raws"): P.VIEW,
     ("POST", f"{PROJECT}/raws"): P.PROPOSE,
@@ -105,7 +111,10 @@ def world(engine, db, tmp_path):
     sub = Submission(project_id=project.id, title="Lô", status="passed", created_by="x")
     db.add(sub)
     make_account(db, "nv01")
-    ids = {"project_id": project.id, "submission_id": sub.id, "account_id": 1}
+    other = make_account(db, "nv02")
+    db.add(ProjectMember(project_id=project.id, account_id=other.id, role=Role.VIEWER))
+    db.commit()
+    ids = {"project_id": project.id, "submission_id": sub.id, "account_id": other.id}
     return SimpleNamespace(app=app, ids=ids, outsider=sign_in(app, "nv01"), db=db)
 
 

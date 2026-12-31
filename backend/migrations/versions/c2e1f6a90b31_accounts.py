@@ -26,6 +26,7 @@ def upgrade() -> None:
     sa.Column('code', sa.String(length=50), nullable=False),
     sa.Column('code_key', sa.String(length=150), nullable=False),
     sa.Column('name', sa.String(length=200), nullable=False),
+    sa.Column('search_key', sa.String(length=800), nullable=False),
     sa.Column('password_hash', sa.String(length=300), nullable=True),
     sa.Column('temp_password_until', sa.DateTime(timezone=True), nullable=True),
     sa.Column('is_admin', sa.Boolean(), nullable=False),

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class FieldError(BaseModel):
@@ -27,8 +27,11 @@ class Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class ProjectIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+class ProjectNameIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class ProjectIn(ProjectNameIn):
     local_only: bool = False
 
 
