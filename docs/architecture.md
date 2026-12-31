@@ -150,6 +150,8 @@ erDiagram
   draft_item ||--o{ source_ref : cites
   run ||--o{ finding : reports
   submission ||--o{ question : asks
-  llm_profile ||--o{ llm_role_binding : bound
-  llm_profile ||--o{ llm_qualification : qualified
+  account ||--o{ project_member : has_role
+  project ||--o{ project_member : includes
+  account ||--o{ git_token : owns
+  git_server ||--o{ project : hosts
 ```
