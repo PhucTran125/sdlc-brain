@@ -43,9 +43,9 @@ export function Nav() {
             </Link>
           ))}
         </nav>
-        {me && me.auth_mode === "oauth" ? (
+        {me && me.auth_mode === "password" ? (
           <div className="flex items-center gap-2 text-sm">
-            <span className="hidden sm:inline">{me.user}</span>
+            <span className="hidden sm:inline">{me.name}</span>
             {me.is_admin ? <span className="hidden sm:inline"><Pill tone="info">Quản trị</Pill></span> : null}
             <button
               type="button"

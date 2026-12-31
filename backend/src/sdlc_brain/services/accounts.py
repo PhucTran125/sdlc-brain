@@ -3,21 +3,36 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import secrets
 import unicodedata
+from functools import lru_cache
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from ..db.models import Account
-from ..passwords import hash_password, temporary_password
+from ..db.models import Account, AuthSession
+from ..passwords import hash_password, temporary_password, verify_password, weakness
 
 CODE_LENGTH = 50
 NAME_LENGTH = 200
 TEMPORARY_DAYS = 7
+SESSION_SECONDS = 8 * 3600
 
 
 class AccountError(Exception):
     pass
+
+
+class WrongPassword(AccountError):
+    pass
+
+
+class SignInRefused(Exception):
+    def __init__(self, message: str, *, known: bool = False) -> None:
+        super().__init__(message)
+        self.known = known
 
 
 def now() -> dt.datetime:
@@ -75,3 +90,92 @@ def create_account(
     session.add(account)
     session.flush()
     return account, plain
+
+
+def _digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+@lru_cache
+def _decoy() -> str:
+    return hash_password(secrets.token_hex())
+
+
+def _open_session(session: Session, account: Account) -> str:
+    token = secrets.token_urlsafe(32)
+    session.execute(
+        delete(AuthSession).where(
+            AuthSession.account_id == account.id, AuthSession.expires_at <= now()
+        )
+    )
+    session.add(
+        AuthSession(
+            token_hash=_digest(token),
+            account_id=account.id,
+            expires_at=now() + dt.timedelta(seconds=SESSION_SECONDS),
+        )
+    )
+    session.flush()
+    return token
+
+
+def sign_in(session: Session, code: str, password: str) -> tuple[Account, str]:
+    account = by_code(session, code)
+    stored = account.password_hash if account else None
+    matches = verify_password(password, stored or _decoy())
+    if account is None or stored is None or not matches:
+        raise SignInRefused("Mã nhân viên hoặc mật khẩu chưa đúng")
+    if not account.is_active:
+        raise SignInRefused("Tài khoản đã bị khóa, liên hệ quản trị hệ thống", known=True)
+    if account.temp_password_until is not None and account.temp_password_until <= now():
+        raise SignInRefused("Mật khẩu tạm đã hết hạn, nhờ quản trị cấp lại", known=True)
+    account.last_login_at = now()
+    return account, _open_session(session, account)
+
+
+def account_of(session: Session, token: str | None) -> Account | None:
+    if not token:
+        return None
+    return session.execute(
+        select(Account)
+        .join(AuthSession, AuthSession.account_id == Account.id)
+        .where(
+            AuthSession.token_hash == _digest(token),
+            AuthSession.expires_at > now(),
+            Account.is_active,
+        )
+    ).scalar_one_or_none()
+
+
+def sign_out(session: Session, token: str | None) -> None:
+    if token:
+        session.execute(delete(AuthSession).where(AuthSession.token_hash == _digest(token)))
+
+
+def end_sessions(session: Session, account_id: int) -> None:
+    session.execute(delete(AuthSession).where(AuthSession.account_id == account_id))
+
+
+def change_password(session: Session, account: Account, current: str, new: str) -> str:
+    if account.password_hash is None or not verify_password(current, account.password_hash):
+        raise WrongPassword("Mật khẩu hiện tại chưa đúng")
+    if problem := weakness(new, account.code):
+        raise AccountError(problem)
+    if verify_password(new, account.password_hash):
+        raise AccountError("Mật khẩu mới phải khác mật khẩu hiện tại")
+    account.password_hash = hash_password(new)
+    account.temp_password_until = None
+    end_sessions(session, account.id)
+    return _open_session(session, account)
+
+
+def dev_account(session: Session, code: str) -> Account:
+    found = by_code(session, code)
+    if found is not None:
+        return found
+    session.execute(
+        insert(Account)
+        .values(code=code, code_key=code_key(code), name=code, is_admin=True, is_active=True)
+        .on_conflict_do_nothing(index_elements=[Account.code_key])
+    )
+    return session.execute(select(Account).where(Account.code_key == code_key(code))).scalar_one()

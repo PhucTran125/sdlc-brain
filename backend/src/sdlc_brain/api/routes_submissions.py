@@ -143,7 +143,7 @@ def answer(
             store,
             submission_id=submission_id,
             answers=body.answers,
-            user=user,
+            user=user.code,
             max_bytes=settings.max_upload_bytes,
         )
     except SubmissionError as exc:
@@ -153,7 +153,7 @@ def answer(
 @router.post("/{submission_id}/retry", response_model=SubmissionOut, dependencies=[AiDep])
 def retry(submission_id: int, session: SessionDep, user: UserDep) -> tables.Submission:
     try:
-        return retry_submission(session, submission_id, user)
+        return retry_submission(session, submission_id, user.code)
     except SubmissionError as exc:
         raise Problem(409, str(exc)) from exc
 
@@ -171,7 +171,7 @@ def request_merge_request(
     queue.enqueue(session, "mr", {"submission_id": sub.id})
     session.add(
         tables.AuditEvent(
-            actor=user,
+            actor=user.code,
             action="mr.request",
             subject_type="submission",
             subject_id=str(sub.id),

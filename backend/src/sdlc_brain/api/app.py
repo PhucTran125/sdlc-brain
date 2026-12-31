@@ -7,7 +7,6 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 
-import httpx
 from fastapi import FastAPI, Request, Response
 from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
@@ -33,7 +32,6 @@ def create_app(
     providers: ProviderFactory | None = None,
     hosts: HostFactory | None = None,
     sse_interval: float = 1.0,
-    oauth_transport: httpx.BaseTransport | None = None,
     limiter: Limiter | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -47,8 +45,7 @@ def create_app(
     app.state.sessions = sessionmaker(bind=db_engine, expire_on_commit=False)
     app.state.store = store or LocalRawStore(settings.raw_store_dir)
     app.state.providers = providers or server_factory(settings)
-    app.state.oauth_transport = oauth_transport
-    app.state.limiter = limiter or Limiter()
+    app.state.limiter = limiter if limiter is not None else Limiter()
     app.state.sse_interval = sse_interval
     app.state.hosts = hosts or default_hosts(settings)
     problems.install(app)
@@ -63,6 +60,7 @@ def create_app(
         response.headers["x-request-id"] = request_id
         response.headers["x-content-type-options"] = "nosniff"
         response.headers["referrer-policy"] = "no-referrer"
+        response.headers.setdefault("cache-control", "no-store")
         log.info(
             "request",
             extra={

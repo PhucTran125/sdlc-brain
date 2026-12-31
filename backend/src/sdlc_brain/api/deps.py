@@ -2,28 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from ..db import models as tables
 from ..settings import Settings
 from ..store import RawStore
-from .auth import current_user, require_same_origin
+from .auth import AdminDep, UserDep, require_same_origin
+from .database import SessionDep
 from .problems import Problem
-
-
-def get_session(request: Request) -> Iterator[Session]:
-    factory: sessionmaker[Session] = request.app.state.sessions
-    with factory() as session:
-        try:
-            yield session
-            session.commit()
-        except Exception:
-            session.rollback()
-            raise
 
 
 def get_settings(request: Request) -> Settings:
@@ -36,10 +25,8 @@ def get_store(request: Request) -> RawStore:
     return store
 
 
-SessionDep = Annotated[Session, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 StoreDep = Annotated[RawStore, Depends(get_store)]
-UserDep = Annotated[str, Depends(current_user)]
 GuardDep = Depends(require_same_origin)
 
 
@@ -72,3 +59,17 @@ def submission_or_404(session: Session, submission_id: int) -> tables.Submission
     if sub is None:
         raise Problem(404, "Không có bài nộp")
     return sub
+
+
+__all__ = [
+    "AdminDep",
+    "AiDep",
+    "GuardDep",
+    "SessionDep",
+    "SettingsDep",
+    "StoreDep",
+    "UserDep",
+    "has_ai",
+    "project_or_404",
+    "submission_or_404",
+]

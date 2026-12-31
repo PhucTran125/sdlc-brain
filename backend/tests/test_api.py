@@ -5,7 +5,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sdlc_brain.api.app import create_app
-from sdlc_brain.api.auth import sign, verify
 from sdlc_brain.settings import Settings
 from sdlc_brain.worker import run_once
 
@@ -122,34 +121,6 @@ def test_health_and_openapi(env):
     spec = client.get("/openapi.json").json()
     assert spec["openapi"].startswith("3.1")
     assert "/api/projects/{project_id}/raws" in spec["paths"]
-
-
-def test_oauth_mode_requires_signed_cookie(engine, db, tmp_path):
-    settings = Settings(
-        raw_store_dir=str(tmp_path),
-        guard_config=None,
-        auth_mode="oauth",
-        session_key="k" * 32,
-        secret_key="s" * 40,
-        oauth_client_id="cid",
-        oauth_client_secret="secret",
-        public_url="https://kb.example.com",
-        admins=["an"],
-    )
-    client = TestClient(create_app(settings, engine=engine, providers=scripted()))
-    assert client.get("/api/projects").status_code == 401
-    client.cookies.set("kb_session", sign("an", "k" * 32))
-    assert client.get("/api/projects").status_code == 200
-    client.cookies.set("kb_session", sign("an", "wrong-key"))
-    assert client.get("/api/projects").status_code == 401
-
-
-def test_signed_session_expires_and_rejects_tamper():
-    token = sign("an", "key", now=1000)
-    assert verify(token, "key", now=1000 + 60) == "an"
-    assert verify(token, "key", now=1000 + 10**6) is None
-    assert verify(token[:-2] + "00", "key", now=1000) is None
-    assert verify("không-hợp-lệ", "key") is None
 
 
 def test_merge_request_flow_through_api(env):

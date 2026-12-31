@@ -45,7 +45,10 @@ def create_project(body: ProjectIn, session: SessionDep, user: UserDep) -> table
     session.flush()
     session.add(
         tables.AuditEvent(
-            actor=user, action="project.create", subject_type="project", subject_id=str(project.id)
+            actor=user.code,
+            action="project.create",
+            subject_type="project",
+            subject_id=str(project.id),
         )
     )
     return project
@@ -60,7 +63,7 @@ def set_git(project_id: int, body: GitIn, session: SessionDep, user: UserDep) ->
     project.git_project = body.git_project
     session.add(
         tables.AuditEvent(
-            actor=user,
+            actor=user.code,
             action="project.git",
             subject_type="project",
             subject_id=str(project.id),
@@ -134,11 +137,8 @@ def upload_raws(
     out = []
     for upload in files:
         data = upload.file.read(settings.max_upload_bytes + 1)
-        out.append(
-            _ingest(
-                request, session, store, settings, project_id, upload.filename or "", data, user
-            )
-        )
+        name = upload.filename or ""
+        out.append(_ingest(request, session, store, settings, project_id, name, data, user.code))
     return out
 
 
@@ -155,7 +155,7 @@ def paste_note(
     project_or_404(session, project_id)
     name = f"{body.title.strip().replace('/', '-')}.md"
     return _ingest(
-        request, session, store, settings, project_id, name, body.text.encode(), user, "note"
+        request, session, store, settings, project_id, name, body.text.encode(), user.code, "note"
     )
 
 
@@ -178,7 +178,7 @@ def new_submission(
     project_or_404(session, project_id)
     try:
         return create_submission(
-            session, project_id=project_id, raw_ids=body.raw_ids, title=body.title, user=user
+            session, project_id=project_id, raw_ids=body.raw_ids, title=body.title, user=user.code
         )
     except SubmissionError as exc:
         raise Problem(400, str(exc)) from exc

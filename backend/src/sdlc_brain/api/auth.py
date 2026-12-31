@@ -1,54 +1,64 @@
-"""Xác thực: chế độ dev (một người dùng cấu hình) hoặc OAuth GitLab với cookie ký HMAC."""
+"""Ai đang gọi: phiên đăng nhập trong cookie, hoặc một tài khoản cố định ở chế độ dev."""
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
-import time
+from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import Request
+from fastapi import Depends, Request, Response
+from sqlalchemy.orm import Session
 
+from ..db.models import Account
+from ..services.accounts import SESSION_SECONDS, account_of, dev_account
 from ..settings import Settings
+from .database import SessionDep
 from .problems import Problem
 
 COOKIE = "kb_session"
-SESSION_SECONDS = 8 * 3600
 
 
-def sign(user: str, key: str, now: float | None = None) -> str:
-    expires = int((now or time.time()) + SESSION_SECONDS)
-    payload = base64.urlsafe_b64encode(f"{user}|{expires}".encode()).decode()
-    mac = hmac.new(key.encode(), payload.encode(), hashlib.sha256).hexdigest()
-    return f"{payload}.{mac}"
+def set_cookie(response: Response, token: str, settings: Settings) -> None:
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=SESSION_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+    )
 
 
-def verify(token: str, key: str, now: float | None = None) -> str | None:
-    payload, _, mac = token.partition(".")
-    expected = hmac.new(key.encode(), payload.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(mac, expected):
-        return None
-    try:
-        user, expires = base64.urlsafe_b64decode(payload.encode()).decode().rsplit("|", 1)
-    except ValueError:
-        return None
-    return user if int(expires) >= (now or time.time()) else None
-
-
-def current_user(request: Request) -> str:
+def find_account(request: Request, session: Session) -> Account | None:
     settings: Settings = request.app.state.settings
     if settings.auth_mode == "dev":
-        return settings.dev_user
-    token = request.cookies.get(COOKIE)
-    user = verify(token, settings.session_key or "") if token and settings.session_key else None
-    if user is None:
+        return dev_account(session, settings.dev_user)
+    return account_of(session, request.cookies.get(COOKIE))
+
+
+def any_account(request: Request, session: SessionDep) -> Account:
+    account = find_account(request, session)
+    if account is None:
         raise Problem(401, "Cần đăng nhập")
-    return user
+    return account
 
 
-def is_admin(settings: Settings, user: str) -> bool:
-    return settings.auth_mode == "dev" or user in settings.admins
+def current_account(account: Annotated[Account, Depends(any_account)]) -> Account:
+    if account.temp_password_until is not None:
+        raise Problem(
+            403, "Cần đặt mật khẩu mới trước khi dùng tiếp", code="password_change_required"
+        )
+    return account
+
+
+def admin_account(account: Annotated[Account, Depends(current_account)]) -> Account:
+    if not account.is_admin:
+        raise Problem(403, "Chỉ quản trị hệ thống làm được việc này")
+    return account
+
+
+AnyAccountDep = Annotated[Account, Depends(any_account)]
+UserDep = Annotated[Account, Depends(current_account)]
+AdminDep = Annotated[Account, Depends(admin_account)]
 
 
 def _host(url: str) -> str:

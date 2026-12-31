@@ -1,128 +1,106 @@
-"""Đăng nhập GitHub OAuth: state chống CSRF, cookie phiên ký HMAC, danh sách người được phép."""
+"""Đăng nhập bằng mã nhân viên, đổi mật khẩu, đăng xuất."""
 
 from __future__ import annotations
 
-import hmac
-import secrets
-from typing import Annotated, Literal
-from urllib.parse import urlencode
+from typing import Literal
 
-import httpx
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import RedirectResponse, Response
-from pydantic import BaseModel
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, Field
 
-from ..settings import Settings
-from .auth import COOKIE, SESSION_SECONDS, current_user, is_admin, sign
-from .deps import GuardDep, SettingsDep, has_ai
+from ..db.models import Account
+from ..services import accounts as svc
+from .auth import COOKIE, AnyAccountDep, set_cookie
+from .deps import GuardDep, SessionDep, SettingsDep, has_ai
 from .problems import Problem
-from .ratelimit import limit
+from .ratelimit import client_of, spend
 
-STATE_COOKIE = "kb_oauth_state"
 router = APIRouter(prefix="/api/auth", dependencies=[GuardDep])
-Login = Depends(limit("login", 20, 60))
+WINDOW = 15 * 60
+PER_ADDRESS, PER_PAIR, PER_CODE = 300, 10, 50
+
+
+class LoginIn(BaseModel):
+    code: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+class PasswordIn(BaseModel):
+    current: str = Field(min_length=1, max_length=1024)
+    new: str = Field(min_length=1, max_length=1024)
 
 
 class MeOut(BaseModel):
-    user: str
+    code: str
+    name: str
     is_admin: bool
-    auth_mode: str
+    must_change_password: bool
+    auth_mode: Literal["dev", "password"]
     ai_mode: Literal["demo", "none"]
 
 
-def _redirect_uri(settings: Settings) -> str:
-    return f"{(settings.public_url or '').rstrip('/')}/api/auth/callback"
-
-
-def _cookie(response: Response, name: str, value: str, settings: Settings, seconds: int) -> None:
-    response.set_cookie(
-        name, value, max_age=seconds, httponly=True, samesite="lax", secure=settings.cookie_secure
-    )
-
-
-def _allowed(settings: Settings, login: str) -> bool:
-    names = {n.lower() for n in [*settings.allowed_users, *settings.admins]}
-    return login.lower() in names
-
-
-@router.get("/me", response_model=MeOut)
-def me(
-    request: Request, settings: SettingsDep, user: Annotated[str, Depends(current_user)]
-) -> MeOut:
+def _me(request: Request, account: Account) -> MeOut:
     return MeOut(
-        user=user,
-        is_admin=is_admin(settings, user),
-        auth_mode=settings.auth_mode,
+        code=account.code,
+        name=account.name,
+        is_admin=account.is_admin,
+        must_change_password=account.temp_password_until is not None,
+        auth_mode=request.app.state.settings.auth_mode,
         ai_mode="demo" if has_ai(request) else "none",
     )
 
 
-@router.get("/login", dependencies=[Login])
-def login(settings: SettingsDep) -> RedirectResponse:
-    if settings.auth_mode != "oauth":
+def _spend_login(request: Request, code: str) -> None:
+    address, key = client_of(request), svc.code_key(code)
+    spend(request, ("login-address", address), PER_ADDRESS, WINDOW)
+    spend(request, ("login-pair", f"{address}|{key}"), PER_PAIR, WINDOW)
+    spend(request, ("login-code", key), PER_CODE, WINDOW)
+
+
+@router.get("/me", response_model=MeOut)
+def me(request: Request, account: AnyAccountDep) -> MeOut:
+    return _me(request, account)
+
+
+@router.post("/login", response_model=MeOut)
+def login(
+    body: LoginIn, request: Request, response: Response, session: SessionDep, settings: SettingsDep
+) -> MeOut:
+    if settings.auth_mode == "dev":
         raise Problem(409, "Đang ở chế độ dev, không cần đăng nhập")
-    state = secrets.token_urlsafe(24)
-    query = urlencode(
-        {
-            "client_id": settings.oauth_client_id,
-            "redirect_uri": _redirect_uri(settings),
-            "scope": "read:user",
-            "state": state,
-        }
-    )
-    response = RedirectResponse(f"{settings.github_url}/login/oauth/authorize?{query}")
-    _cookie(response, STATE_COOKIE, state, settings, 600)
-    return response
-
-
-def _exchange(request: Request, settings: Settings, code: str) -> str:
-    transport: httpx.BaseTransport | None = request.app.state.oauth_transport
-    with httpx.Client(
-        transport=transport, timeout=15, headers={"Accept": "application/json"}
-    ) as http:
-        token = (
-            http.post(
-                f"{settings.github_url}/login/oauth/access_token",
-                data={
-                    "client_id": settings.oauth_client_id,
-                    "client_secret": settings.oauth_client_secret,
-                    "code": code,
-                    "redirect_uri": _redirect_uri(settings),
-                },
-            )
-            .json()
-            .get("access_token")
-        )
-        if not token:
-            raise Problem(401, "GitHub không cấp token cho mã này")
-        profile = http.get(
-            f"{settings.github_api_url}/user", headers={"Authorization": f"Bearer {token}"}
-        ).json()
-    name = profile.get("login")
-    if not isinstance(name, str) or not name:
-        raise Problem(401, "Không đọc được tên đăng nhập GitHub")
-    return name
-
-
-@router.get("/callback", dependencies=[Login])
-def callback(request: Request, settings: SettingsDep, code: str = "", state: str = "") -> Response:
-    expected = request.cookies.get(STATE_COOKIE, "")
-    if not code or not expected or not hmac.compare_digest(state, expected):
-        raise Problem(400, "Trạng thái đăng nhập không hợp lệ, hãy đăng nhập lại")
+    _spend_login(request, body.code)
     try:
-        name = _exchange(request, settings, code)
-    except httpx.HTTPError as exc:
-        raise Problem(502, "Không gọi được GitHub, thử lại sau") from exc
-    if not _allowed(settings, name):
-        raise Problem(403, f"Tài khoản {name} chưa được cấp quyền dùng ứng dụng")
-    response = RedirectResponse("/", status_code=303)
-    _cookie(response, COOKIE, sign(name, settings.session_key or ""), settings, SESSION_SECONDS)
-    response.delete_cookie(STATE_COOKIE)
+        account, token = svc.sign_in(session, body.code, body.password)
+    except svc.SignInRefused as exc:
+        raise Problem(403 if exc.known else 401, str(exc)) from exc
+    set_cookie(response, token, settings)
+    return _me(request, account)
+
+
+@router.post("/password", status_code=204)
+def change_password(
+    body: PasswordIn,
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    account: AnyAccountDep,
+) -> Response:
+    if settings.auth_mode == "dev":
+        raise Problem(409, "Chế độ dev không có mật khẩu")
+    spend(request, ("password", str(account.id)), PER_PAIR, WINDOW)
+    try:
+        token = svc.change_password(session, account, body.current, body.new)
+    except svc.WrongPassword as exc:
+        raise Problem(403, str(exc)) from exc
+    except svc.AccountError as exc:
+        raise Problem(422, str(exc)) from exc
+    response = Response(status_code=204)
+    set_cookie(response, token, settings)
     return response
 
 
 @router.post("/logout", status_code=204)
-def logout() -> Response:
+def logout(request: Request, session: SessionDep) -> Response:
+    svc.sign_out(session, request.cookies.get(COOKIE))
     response = Response(status_code=204)
     response.delete_cookie(COOKIE)
     return response
