@@ -910,9 +910,9 @@ export interface components {
             /** Name */
             name: string;
             /** Permissions */
-            permissions: string[];
+            permissions: components["schemas"]["Permission"][];
             /** Roles */
-            roles: string[];
+            roles: components["schemas"]["Role"][];
         };
         /** QuestionOut */
         QuestionOut: {

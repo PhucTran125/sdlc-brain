@@ -1,20 +1,22 @@
 "use client";
 
 import clsx from "clsx";
-import { Brain, FolderKanban, LogOut } from "lucide-react";
+import { Brain, FolderKanban, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMe } from "./AuthGate";
-import { Pill } from "./ui/Badge";
 import { ThemeToggle } from "./ThemeToggle";
 
 const LINKS = [
-  { href: "/", label: "Dự án", icon: FolderKanban, match: (p: string) => p === "/" || p.startsWith("/projects") || p.startsWith("/submissions") },
+  { href: "/", label: "Dự án", icon: FolderKanban, admin: false, match: (p: string) => p === "/" || p.startsWith("/projects") || p.startsWith("/submissions") },
+  { href: "/settings/accounts", label: "Quản trị", icon: ShieldCheck, admin: true, match: (p: string) => p.startsWith("/settings") },
 ];
+
+const SQUARE = "inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface text-sm hover:bg-surface-2";
 
 async function logout() {
   await fetch("/api/auth/logout", { method: "POST" });
-  window.location.reload();
+  window.location.replace("/");
 }
 
 export function Nav() {
@@ -28,7 +30,7 @@ export function Nav() {
           <span className="sr-only sm:not-sr-only">SDLC Brain</span>
         </Link>
         <nav aria-label="Điều hướng chính" className="flex flex-1 gap-1">
-          {LINKS.map(({ href, label, icon: Icon, match }) => (
+          {LINKS.filter((link) => !link.admin || me?.is_admin).map(({ href, label, icon: Icon, match }) => (
             <Link
               key={href}
               href={href}
@@ -43,21 +45,18 @@ export function Nav() {
             </Link>
           ))}
         </nav>
-        {me && me.auth_mode === "password" ? (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="hidden sm:inline">{me.name}</span>
-            {me.is_admin ? <span className="hidden sm:inline"><Pill tone="info">Quản trị</Pill></span> : null}
-            <button
-              type="button"
-              onClick={() => void logout()}
-              aria-label="Đăng xuất"
-              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface hover:bg-surface-2"
-            >
+        <div className="flex items-center gap-2">
+          <Link href="/account" aria-label={`Tài khoản của tôi${me ? `, ${me.name}` : ""}`} aria-current={path.startsWith("/account") ? "page" : undefined} className={clsx(SQUARE, "sm:px-3")}>
+            <UserRound aria-hidden className="size-4 shrink-0" />
+            <span className="hidden max-w-40 truncate sm:inline">{me?.name}</span>
+          </Link>
+          {me?.auth_mode === "password" ? (
+            <button type="button" onClick={() => void logout()} aria-label="Đăng xuất" className={SQUARE}>
               <LogOut aria-hidden className="size-4" />
             </button>
-          </div>
-        ) : null}
-        <ThemeToggle />
+          ) : null}
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

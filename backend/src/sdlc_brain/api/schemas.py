@@ -7,6 +7,8 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from ..services.access import Permission, Role
+
 
 class FieldError(BaseModel):
     field: str
@@ -44,8 +46,8 @@ class ProjectOut(Out):
     git_project: str | None
     git_base_branch: str
     created_at: dt.datetime
-    permissions: list[str]
-    roles: list[str]
+    permissions: list[Permission]
+    roles: list[Role]
 
 
 class GitIn(BaseModel):

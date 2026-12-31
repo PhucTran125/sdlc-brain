@@ -2,20 +2,29 @@
 
 import { MessageCircleQuestion, Send } from "lucide-react";
 import { useState } from "react";
-import { api, problemText, type Question, type Submission } from "@/lib/api";
+import { api, type Project, problemText, type Question, type Submission } from "@/lib/api";
+import { can, reasonFor } from "@/lib/permissions";
+import { useMe } from "./AuthGate";
 import { Pill } from "./ui/Badge";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
 import { Alert, Empty } from "./ui/Feedback";
 import { Field, Textarea } from "./ui/Field";
 
-type Props = { submission: Submission; questions: Question[]; onSent: () => void; onSegment: (id: string) => void };
+type Props = { submission: Submission; project: Project; questions: Question[]; onSent: () => void; onSegment: (id: string) => void };
 
-export function QuestionsView({ submission, questions, onSent, onSegment }: Props) {
+function whyNot(submission: Submission, project: Project, aiReady: boolean): string | null {
+  if (!can(project, "kb.answer")) return reasonFor("kb.answer");
+  if (!["needs_ba", "escalated"].includes(submission.status)) return "Chỉ trả lời được khi lô ở trạng thái “Cần BA bổ sung” hoặc “Cần người xử lý”.";
+  return aiReady ? null : "Chưa trả lời được ở đây vì sau đó cần chạy AI, mà ứng dụng chưa có cách chạy AI.";
+}
+
+export function QuestionsView({ submission, project, questions, onSent, onSegment }: Props) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const open = questions.filter((q) => q.state === "open");
-  const canAnswer = ["needs_ba", "escalated"].includes(submission.status);
+  const blocked = whyNot(submission, project, useMe()?.ai_mode === "demo");
+  const canAnswer = blocked === null;
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
@@ -53,7 +62,7 @@ export function QuestionsView({ submission, questions, onSent, onSegment }: Prop
           {q.state === "answered" ? (
             <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm"><strong>Trả lời:</strong> {q.answer_text}</p>
           ) : (
-            <Field id={`tra-loi-${q.id}`} label="Câu trả lời của BA" className="mt-3">
+            <Field id={`tra-loi-${q.id}`} label="Câu trả lời" className="mt-3">
               <Textarea
                 id={`tra-loi-${q.id}`}
                 rows={3}
@@ -71,9 +80,7 @@ export function QuestionsView({ submission, questions, onSent, onSegment }: Prop
           Gửi trả lời và chạy lại vòng sửa
         </Button>
       ) : null}
-      {!canAnswer && open.length > 0 ? (
-        <p className="text-sm text-muted">Chỉ trả lời được khi lô ở trạng thái “Cần BA bổ sung” hoặc “Cần người xử lý”.</p>
-      ) : null}
+      {blocked && open.length > 0 ? <p className="text-sm text-muted">{blocked}</p> : null}
     </form>
   );
 }

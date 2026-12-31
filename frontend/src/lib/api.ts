@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { reportSession } from "./session";
 import type { components, paths } from "./schema";
 
 export type Project = components["schemas"]["ProjectOut"];
@@ -9,8 +10,27 @@ export type Question = components["schemas"]["QuestionOut"];
 export type Compare = components["schemas"]["CompareOut"];
 export type Draft = components["schemas"]["DraftOut"];
 export type Me = components["schemas"]["MeOut"];
+export type Account = components["schemas"]["AccountOut"];
+export type Member = components["schemas"]["MemberOut"];
+export type Candidate = components["schemas"]["CandidateOut"];
+export type RoleGuide = components["schemas"]["RoleGuideOut"];
+export type GitServer = components["schemas"]["GitServerOut"];
+export type GitToken = components["schemas"]["GitTokenOut"];
 
 export const api = createClient<paths>({ baseUrl: "" });
+
+async function watchSession(response: Response): Promise<void> {
+  if (response.status !== 401 && response.status !== 403) return;
+  const body = (await response.clone().json().catch(() => null)) as { code?: string } | null;
+  reportSession(response.status, body?.code);
+}
+
+api.use({
+  async onResponse({ response, schemaPath }) {
+    if (schemaPath !== "/api/auth/login") await watchSession(response);
+    return undefined;
+  },
+});
 
 export class ApiError extends Error {
   constructor(
@@ -40,6 +60,7 @@ export async function uploadFiles(projectId: number, files: File[]): Promise<Raw
   const form = new FormData();
   files.forEach((file) => form.append("files", file));
   const response = await fetch(`/api/projects/${projectId}/raws`, { method: "POST", body: form });
+  await watchSession(response);
   const body: unknown = await response.json();
   if (!response.ok) throw new ApiError(problemText(body), response.status);
   return body as RawItem[];

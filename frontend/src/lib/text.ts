@@ -6,8 +6,9 @@ export const STATUS_LABEL: Record<string, string> = {
   needs_ba: "Cần BA bổ sung",
   escalated: "Cần người xử lý",
   error: "Lỗi",
-  mr_opened: "Đã mở MR",
-  merged: "Đã merge",
+  mr_opening: "Đang mở MR",
+  mr_opened: "Chờ duyệt",
+  merged: "Đã vào kho",
 };
 
 export const VERDICT_LABEL: Record<string, string> = {
@@ -60,6 +61,17 @@ export function money(value: number): string {
   return `${value.toFixed(4)} USD`;
 }
 
+export function dayText(date: string): string {
+  return date.split("-").reverse().join("/");
+}
+
 export function dateText(iso: string): string {
   return new Date(iso).toLocaleString("vi-VN", { dateStyle: "medium", timeStyle: "short" });
+}
+
+const plain = (value: string): string =>
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replaceAll("đ", "d");
+
+export function matches(value: string, query: string): boolean {
+  return plain(value).includes(plain(query.trim()));
 }

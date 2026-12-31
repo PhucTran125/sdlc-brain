@@ -896,14 +896,14 @@
           },
           "permissions": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Permission"
             },
             "title": "Permissions",
             "type": "array"
           },
           "roles": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Role"
             },
             "title": "Roles",
             "type": "array"
