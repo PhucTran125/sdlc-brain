@@ -7,8 +7,26 @@ from typing import Any
 
 import httpx
 
-from .base import Commit, GitHostError, Review, ReviewState, check_paths
+from .base import (
+    APPROVAL,
+    CHECKING,
+    CONFLICT,
+    DRAFT,
+    Commit,
+    GitHostError,
+    Review,
+    ReviewState,
+    check_paths,
+)
 from .http import Api
+
+BLOCKED = {
+    "dirty": CONFLICT,
+    "behind": CONFLICT,
+    "blocked": APPROVAL,
+    "draft": DRAFT,
+    "unknown": CHECKING,
+}
 
 
 class GitHubHost:
@@ -91,3 +109,18 @@ class GitHubHost:
             "merged" if data.get("merged") else ("open" if data["state"] == "open" else "closed")
         )
         return Review(number=number, url=str(data["html_url"]), state=state)
+
+    def merge_review(self, number: int, sha: str) -> str:
+        data = self.api.request(
+            "PUT", f"{self.root}/pulls/{number}/merge", attempts=1, json={"sha": sha}
+        ).json()
+        if not data.get("merged"):
+            raise GitHostError("GitHub chưa xác nhận đã merge")
+        return str(data["sha"])
+
+    def why_blocked(self, number: int) -> str | None:
+        data = self.api.call("GET", f"{self.root}/pulls/{number}")
+        return BLOCKED.get(str(data.get("mergeable_state")))
+
+    def token_alive(self) -> bool:
+        return self.api.alive("/user")

@@ -78,6 +78,9 @@ class SubmissionOut(Out):
     round: int
     verdict: str | None
     mr_url: str | None
+    mr_error: str | None
+    merged_by_name: str | None
+    merged_at: dt.datetime | None
     tokens_in: int
     tokens_out: int
     cost_usd: float

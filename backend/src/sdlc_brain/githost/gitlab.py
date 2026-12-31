@@ -6,11 +6,37 @@ from urllib.parse import quote
 
 import httpx
 
-from .base import Commit, GitHostError, Review, ReviewState, check_paths
+from .base import (
+    APPROVAL,
+    CHECKING,
+    CONFLICT,
+    DRAFT,
+    Commit,
+    GitHostError,
+    Review,
+    ReviewState,
+    check_paths,
+)
 from .http import Api
 
 STATES: dict[str, ReviewState] = {"opened": "open", "merged": "merged", "closed": "closed"}
 PAGE = 100
+PIPELINE = "Pipeline của MR chưa đạt hoặc đang chạy"
+BLOCKED = {
+    "conflict": CONFLICT,
+    "need_rebase": CONFLICT,
+    "not_approved": APPROVAL,
+    "requested_changes": APPROVAL,
+    "ci_must_pass": PIPELINE,
+    "ci_still_running": PIPELINE,
+    "checking": CHECKING,
+    "unchecked": CHECKING,
+    "preparing": CHECKING,
+    "approvals_syncing": CHECKING,
+    "draft_status": DRAFT,
+    "discussions_not_resolved": "MR còn thảo luận chưa đóng trên Git",
+    "not_open": "MR không còn mở trên Git",
+}
 
 
 class GitLabHost:
@@ -101,3 +127,21 @@ class GitLabHost:
         if state is None:
             raise GitHostError(f"trạng thái MR lạ: {data['state']}")
         return Review(number=number, url=str(data["web_url"]), state=state)
+
+    def merge_review(self, number: int, sha: str) -> str:
+        data = self.api.request(
+            "PUT",
+            f"{self.root}/merge_requests/{number}/merge",
+            attempts=1,
+            json={"sha": sha, "should_remove_source_branch": True},
+        ).json()
+        if data.get("state") != "merged":
+            raise GitHostError("GitLab chưa xác nhận đã merge")
+        return str(data.get("merge_commit_sha") or sha)
+
+    def why_blocked(self, number: int) -> str | None:
+        data = self.api.call("GET", f"{self.root}/merge_requests/{number}")
+        return BLOCKED.get(str(data.get("detailed_merge_status")))
+
+    def token_alive(self) -> bool:
+        return self.api.alive("/api/v4/user")

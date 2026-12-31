@@ -43,6 +43,18 @@ class GitHost(Protocol):
 
     def review_state(self, number: int) -> Review: ...
 
+    def merge_review(self, number: int, sha: str) -> str: ...
+
+    def why_blocked(self, number: int) -> str | None: ...
+
+    def token_alive(self) -> bool: ...
+
+
+CONFLICT = "MR có xung đột với nhánh gốc, cần xử lý trên Git"
+APPROVAL = "MR còn thiếu phê duyệt hoặc kiểm tra bắt buộc trên Git"
+CHECKING = "Git đang kiểm MR, thử lại sau vài giây"
+DRAFT = "MR đang để là bản nháp trên Git"
+
 
 def check_paths(files: dict[str, str]) -> None:
     for path in files:

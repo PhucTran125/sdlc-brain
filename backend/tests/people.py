@@ -1,17 +1,25 @@
 from fastapi.testclient import TestClient
 
-from sdlc_brain.db.models import ProjectMember
+from sdlc_brain.db.models import Account, ProjectMember
 from sdlc_brain.passwords import hash_password
-from sdlc_brain.services.accounts import create_account
+from sdlc_brain.services.accounts import code_key, search_text
 
 PASSWORD = "con mèo trèo cây cau"
 HASHED = hash_password(PASSWORD)
 
 
 def make_account(db, code, *, name=None, is_admin=False):
-    account, _ = create_account(db, code=code, name=name or f"Người {code}", is_admin=is_admin)
-    account.password_hash = HASHED
-    account.temp_password_until = None
+    shown = name or f"Người {code}"
+    account = Account(
+        code=code,
+        code_key=code_key(code),
+        name=shown,
+        search_key=search_text(f"{code} {shown}"),
+        password_hash=HASHED,
+        is_admin=is_admin,
+        is_active=True,
+    )
+    db.add(account)
     db.commit()
     return account
 

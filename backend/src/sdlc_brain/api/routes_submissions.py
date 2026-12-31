@@ -14,12 +14,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..db import models as tables
-from ..db import queue
 from ..githost import GitHostError
-from ..services import audit
 from ..services.access import Permission
 from ..services.git_access import HostFactory
-from ..services.mr import MergeRequestError, sync_review
+from ..services.mr import MergeRequestError, merge, request_opening, sync_review
 from ..services.submissions import SubmissionError, retry_submission, submit_answers
 from .access import in_submission, permissions_for, require_git_token
 from .auth import find_account, must_change_password
@@ -43,6 +41,7 @@ router = APIRouter(prefix="/api/submissions", dependencies=[GuardDep, WriteLimit
 TERMINAL = {"passed", "warned", "needs_ba", "escalated", "error", "mr_opened", "merged"}
 CanView = Annotated[tables.Submission, Depends(in_submission(Permission.VIEW))]
 CanPropose = Annotated[tables.Submission, Depends(in_submission(Permission.PROPOSE))]
+CanApprove = Annotated[tables.Submission, Depends(in_submission(Permission.APPROVE))]
 CanAnswer = Annotated[tables.Submission, Depends(in_submission(Permission.ANSWER))]
 
 
@@ -176,14 +175,27 @@ def retry(
 @router.post("/{submission_id}/merge-request", status_code=202, response_model=SubmissionOut)
 def request_merge_request(sub: CanPropose, session: SessionDep, user: UserDep) -> tables.Submission:
     project = _project_of(session, sub)
-    if sub.status not in {"passed", "warned"}:
-        raise Problem(409, f"bài nộp ở trạng thái {sub.status}, chưa mở MR được")
     if project.git_server_id is None:
         raise Problem(409, "Dự án chưa cấu hình kho Git")
     require_git_token(session, project, user)
-    queue.enqueue(session, "mr", {"submission_id": sub.id, "account_id": user.id})
-    audit.record(session, user, "mr.request", "submission", sub.id)
+    try:
+        request_opening(session, sub, user)
+    except MergeRequestError as exc:
+        raise Problem(409, str(exc)) from exc
     return sub
+
+
+@router.post("/{submission_id}/merge", response_model=SubmissionOut)
+def merge_into_repo(
+    sub: CanApprove, request: Request, session: SessionDep, user: UserDep
+) -> tables.Submission:
+    project = _project_of(session, sub)
+    require_git_token(session, project, user)
+    hosts: HostFactory = request.app.state.hosts
+    try:
+        return merge(session, sub.id, user, hosts(session, project, user))
+    except (MergeRequestError, GitHostError) as exc:
+        raise Problem(409, str(exc)) from exc
 
 
 @router.post("/{submission_id}/sync-review", response_model=SubmissionOut)

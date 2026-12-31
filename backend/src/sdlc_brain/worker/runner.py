@@ -15,10 +15,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..db import queue
 from ..db.models import Job, Project, Submission
+from ..githost import GitHostError
 from ..guard import GuardConfig, load_guard_config
 from ..services.accounts import active_account
 from ..services.git_access import HostFactory, default_hosts
-from ..services.mr import open_merge_request
+from ..services.mr import MergeRequestError, open_merge_request, opening_failed
 from ..services.process import abandon_submission, process_submission, repair_submission
 from ..services.providers import ProviderFactory
 from ..settings import Settings
@@ -62,6 +63,9 @@ def heartbeat(
 
 
 def _abandon(session: Session, job: Job, reason: str) -> None:
+    if job.kind == "mr":
+        sub_id = int(job.payload["submission_id"])
+        opening_failed(session, sub_id, f"Chưa mở được MR ({reason}, job #{job.id})")
     if job.kind in SUBMISSION_JOBS:
         abandon_submission(
             session,
@@ -91,11 +95,18 @@ def handlers(
         repair_submission(session, sub_id, settings, factory, cfg, hosts, account_id)
 
     def open_mr(session: Session, job: Job) -> None:
-        sub = session.get(Submission, int(job.payload["submission_id"]))
+        sub_id = int(job.payload["submission_id"])
         account = active_account(session, job.payload.get("account_id"))
+        sub = session.get(Submission, sub_id)
         project = session.get(Project, sub.project_id) if sub else None
-        host = hosts(session, project, account) if project and account else None
-        open_merge_request(session, int(job.payload["submission_id"]), host)
+        if account is None or project is None:
+            opening_failed(session, sub_id, "tài khoản của người bấm mở MR đã khóa")
+            return
+        try:
+            open_merge_request(session, sub_id, hosts(session, project, account), account)
+        except (MergeRequestError, GitHostError) as exc:
+            session.rollback()
+            opening_failed(session, sub_id, f"Chưa mở được MR: {exc}")
 
     return {"process": process, "repair": repair, "mr": open_mr}
 

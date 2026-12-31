@@ -159,6 +159,10 @@ class Submission(Base):
     branch: Mapped[str | None] = mapped_column(String(200), nullable=True)
     mr_iid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     mr_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    mr_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    mr_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    merged_by_id: Mapped[int | None] = account_column()
+    merged_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(String(200))
     created_by_id: Mapped[int | None] = account_column()
     tokens_in: Mapped[int] = mapped_column(BigInteger, default=0)
@@ -172,10 +176,17 @@ class Submission(Base):
     creator: Mapped[Account | None] = relationship(
         foreign_keys="Submission.created_by_id", lazy="selectin"
     )
+    merger: Mapped[Account | None] = relationship(
+        foreign_keys="Submission.merged_by_id", lazy="selectin"
+    )
 
     @property
     def created_by_name(self) -> str:
         return self.creator.name if self.creator else self.created_by
+
+    @property
+    def merged_by_name(self) -> str | None:
+        return self.merger.name if self.merger else None
 
 
 class SubmissionRaw(Base):
