@@ -43,6 +43,23 @@ UserDep = Annotated[str, Depends(current_user)]
 GuardDep = Depends(require_same_origin)
 
 
+def has_ai(request: Request) -> bool:
+    return request.app.state.providers is not None
+
+
+def require_ai(request: Request) -> None:
+    if not has_ai(request):
+        raise Problem(
+            409,
+            "Ứng dụng chưa có cách chạy AI: máy chủ không dùng AI chung,"
+            " cách chạy bằng agent của bạn sẽ có ở bản sau",
+            code="ai_not_ready",
+        )
+
+
+AiDep = Depends(require_ai)
+
+
 def project_or_404(session: Session, project_id: int) -> tables.Project:
     project = session.get(tables.Project, project_id)
     if project is None:

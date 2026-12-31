@@ -68,12 +68,12 @@ test("BA đẩy tài liệu, xem đối chiếu và báo cáo guard", async ({ p
 
 for (const width of [320, 375]) {
   test(`thanh menu nằm gọn một dòng ở màn hình ${width}px, kể cả khi đã đăng nhập`, async ({ page }) => {
-    await page.route("**/api/auth/me", (route) => route.fulfill({ json: { user: "an", auth_mode: "oauth", is_admin: true } }));
+    await page.route("**/api/auth/me", (route) => route.fulfill({ json: { user: "an", auth_mode: "oauth", is_admin: true, ai_mode: "none" } }));
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
     await expect(page.getByText("Quản trị", { exact: true })).toBeHidden();
-    for (const name of ["Dự án", "Cài đặt AI"]) {
+    for (const name of ["Dự án"]) {
       const link = page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name });
       expect((await link.boundingBox())?.height).toBeLessThanOrEqual(44);
     }
@@ -101,64 +101,12 @@ test("file sai định dạng bị từ chối rõ ràng", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Thêm tài liệu" }).getByRole("alert")).toContainText(/không|hỗ trợ|nhị phân/i);
 });
 
-test("cài đặt AI: chọn nguồn, lưu và kết nối, thanh trạng thái, giao diện tối vẫn đạt trợ năng", async ({ page }) => {
-  await page.goto("/settings/llm");
-  await expect(page.getByRole("heading", { name: "Cài đặt AI" })).toBeVisible();
-  await expect(page.getByText("chế độ demo", { exact: true })).toBeVisible();
-  await expect(page.getByText("Chưa có AI nào của bạn")).toBeVisible();
-  await expectAccessible(page, "cài đặt AI (chưa có AI)");
-
-  await page.getByRole("button", { name: "Thêm AI của tôi" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.locator("label", { hasText: "Ollama" }).click();
-  await expect(dialog.getByLabel("Địa chỉ máy chủ")).toHaveValue("http://localhost:11434/v1");
-  await expect(dialog.getByText("ollama pull")).toBeVisible();
-  await expect(dialog.getByLabel("Khóa API", { exact: true })).toHaveCount(0);
-  await expectAccessible(page, "hộp thoại thêm AI");
-  await dialog.getByRole("button", { name: "Lưu và kết nối" }).click();
-
-  await expect(page.getByRole("region", { name: "Profile ollama-qwen3-14b" })).toBeVisible();
-  const attempt = page.getByText(/Kết nối “ollama-qwen3-14b” thất bại/);
-  await expect(attempt).toBeVisible();
-  await page.getByRole("button", { name: "Đóng thông báo kết nối" }).click();
-  await expect(attempt).toHaveCount(0);
-  const bar = page.locator("[data-state]");
-  await expect(bar).toHaveAttribute("data-state", "demo");
-  await expect(bar).toContainText("Chế độ demo");
-  await expect(page.getByText("Chạy local").first()).toBeVisible();
-  await expect(page.getByText("extractor").first()).toBeVisible();
+test("báo rõ đang ở chế độ demo, giao diện tối vẫn đạt trợ năng", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("[data-state]")).toHaveAttribute("data-state", "demo");
-
+  await expect(page.getByText("Chế độ demo: kết quả là mẫu ghi sẵn")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cài đặt AI" })).toHaveCount(0);
   await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.waitForTimeout(400);
-  await expectAccessible(page, "cài đặt AI (tối)");
-  await page.goto("/");
   await expectAccessible(page, "trang dự án (tối)");
-});
-
-test("thanh trạng thái luôn hiện: xanh khi agent kết nối, đỏ khi mất kết nối, đạt trợ năng", async ({ page }) => {
-  const agent = { profile: "claude", model: "claude-sonnet-5-5", roles: ["extractor", "guard_llm"], error: null, latency_ms: 30 };
-  let state: "connected" | "failed" = "connected";
-  await page.route("**/api/llm/status", (route) =>
-    route.fulfill({
-      json: { demo_mode: false, agents: [{ ...agent, state, error: state === "failed" ? "HTTP 503 từ máy chủ AI" : null }] },
-    }),
-  );
-  await page.goto("/");
-  const bar = page.locator("[data-state]");
-  await expect(bar).toHaveAttribute("data-state", "connected");
-  await expect(bar).toContainText("Đã kết nối: claude (claude-sonnet-5-5)");
-  await expect(page.getByRole("button", { name: "Đóng thông báo kết nối" })).toHaveCount(0);
-  await expectAccessible(page, "thanh kết nối xanh");
-
-  state = "failed";
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(bar).toHaveAttribute("data-state", "failed");
-  await expect(bar).toContainText("HTTP 503 từ máy chủ AI");
-  await expect(page.getByRole("alert").filter({ hasText: "Mất kết nối agent" })).toBeVisible();
-  await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
-  await page.waitForTimeout(400);
-  await expectAccessible(page, "thanh kết nối đỏ (tối)");
 });

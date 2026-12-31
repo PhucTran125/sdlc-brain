@@ -35,7 +35,7 @@ def read_bytes(
         return pdf_segments(name, data, start)
     if kind == "image":
         if vision is None:
-            raise NeedsVision("ảnh cần profile có vision để đọc")
+            raise NeedsVision("ảnh cần AI để đọc, máy chủ chưa có")
         media = MEDIA_TYPES.get("." + name.rsplit(".", 1)[-1].lower(), "image/png")
         return image_segments(vision, name, data, media, start)
     raise UnsupportedFile(f"chưa hỗ trợ loại {kind}")

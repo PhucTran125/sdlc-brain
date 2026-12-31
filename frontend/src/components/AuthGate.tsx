@@ -2,12 +2,11 @@
 
 import { Brain, LogIn } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, ApiError, unwrap } from "@/lib/api";
+import { api, ApiError, type Me, unwrap } from "@/lib/api";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
 import { Alert, Spinner } from "./ui/Feedback";
 
-type Me = { user: string; is_admin: boolean; auth_mode: string };
 type State = { kind: "loading" } | { kind: "anon" } | { kind: "error"; message: string } | { kind: "user"; me: Me };
 
 const AuthContext = createContext<Me | null>(null);

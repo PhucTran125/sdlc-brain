@@ -17,7 +17,7 @@ from ..services.providers import ProviderFactory
 from ..services.submissions import SubmissionError, create_submission
 from ..settings import Settings
 from ..store import RawStore
-from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, project_or_404
+from .deps import AiDep, GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, project_or_404
 from .problems import Problem
 from .ratelimit import WriteLimit
 from .schemas import (
@@ -166,7 +166,12 @@ def list_raws(project_id: int, session: SessionDep, user: UserDep) -> list[table
     return list(session.execute(query.order_by(tables.RawItem.id.desc())).scalars())
 
 
-@router.post("/projects/{project_id}/submissions", status_code=201, response_model=SubmissionOut)
+@router.post(
+    "/projects/{project_id}/submissions",
+    status_code=201,
+    response_model=SubmissionOut,
+    dependencies=[AiDep],
+)
 def new_submission(
     project_id: int, body: SubmissionIn, session: SessionDep, user: UserDep
 ) -> tables.Submission:

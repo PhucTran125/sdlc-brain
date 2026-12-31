@@ -15,9 +15,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://sdlc:sdlc@localhost:5432/sdlc"
     raw_store_dir: str = "data/raw"
-    llm_config: str = "config/llm.yaml"
     guard_config: str | None = "config/guard.yaml"
-    llm_cache_dir: str | None = None
     max_upload_bytes: int = 25 * 1024 * 1024
     max_files_per_submission: int = 20
     auth_mode: Literal["dev", "oauth"] = "dev"
@@ -28,7 +26,6 @@ class Settings(BaseSettings):
     allowed_users: Annotated[list[str], NoDecode] = []
     cookie_secure: bool = True
     rate_limit: bool = True
-    in_container: bool = False
     github_url: str = "https://github.com"
     github_api_url: str = "https://api.github.com"
     session_key: str | None = None

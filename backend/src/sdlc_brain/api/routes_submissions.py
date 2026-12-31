@@ -17,7 +17,7 @@ from ..db import queue
 from ..githost import GitHostError
 from ..services.mr import HostFactory, MergeRequestError, sync_review
 from ..services.submissions import SubmissionError, retry_submission, submit_answers
-from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, submission_or_404
+from .deps import AiDep, GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, submission_or_404
 from .problems import Problem
 from .ratelimit import WriteLimit
 from .schemas import (
@@ -128,7 +128,7 @@ def questions(submission_id: int, session: SessionDep, user: UserDep) -> list[ta
     return list(session.execute(query.order_by(tables.Question.id)).scalars())
 
 
-@router.post("/{submission_id}/answers", response_model=SubmissionOut)
+@router.post("/{submission_id}/answers", response_model=SubmissionOut, dependencies=[AiDep])
 def answer(
     submission_id: int,
     body: AnswersIn,
@@ -150,7 +150,7 @@ def answer(
         raise Problem(409, str(exc)) from exc
 
 
-@router.post("/{submission_id}/retry", response_model=SubmissionOut)
+@router.post("/{submission_id}/retry", response_model=SubmissionOut, dependencies=[AiDep])
 def retry(submission_id: int, session: SessionDep, user: UserDep) -> tables.Submission:
     try:
         return retry_submission(session, submission_id, user)

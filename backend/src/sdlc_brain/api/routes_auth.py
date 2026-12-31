@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hmac
 import secrets
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from ..settings import Settings
 from .auth import COOKIE, SESSION_SECONDS, current_user, is_admin, sign
-from .deps import GuardDep, SettingsDep
+from .deps import GuardDep, SettingsDep, has_ai
 from .problems import Problem
 from .ratelimit import limit
 
@@ -27,6 +27,7 @@ class MeOut(BaseModel):
     user: str
     is_admin: bool
     auth_mode: str
+    ai_mode: Literal["demo", "none"]
 
 
 def _redirect_uri(settings: Settings) -> str:
@@ -45,8 +46,15 @@ def _allowed(settings: Settings, login: str) -> bool:
 
 
 @router.get("/me", response_model=MeOut)
-def me(settings: SettingsDep, user: Annotated[str, Depends(current_user)]) -> MeOut:
-    return MeOut(user=user, is_admin=is_admin(settings, user), auth_mode=settings.auth_mode)
+def me(
+    request: Request, settings: SettingsDep, user: Annotated[str, Depends(current_user)]
+) -> MeOut:
+    return MeOut(
+        user=user,
+        is_admin=is_admin(settings, user),
+        auth_mode=settings.auth_mode,
+        ai_mode="demo" if has_ai(request) else "none",
+    )
 
 
 @router.get("/login", dependencies=[Login])

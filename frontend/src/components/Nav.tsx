@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Brain, FolderKanban, LogOut, Settings2 } from "lucide-react";
+import { Brain, FolderKanban, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMe } from "./AuthGate";
@@ -10,7 +10,6 @@ import { ThemeToggle } from "./ThemeToggle";
 
 const LINKS = [
   { href: "/", label: "Dự án", icon: FolderKanban, match: (p: string) => p === "/" || p.startsWith("/projects") || p.startsWith("/submissions") },
-  { href: "/settings/llm", label: "Cài đặt AI", icon: Settings2, match: (p: string) => p.startsWith("/settings") },
 ];
 
 async function logout() {

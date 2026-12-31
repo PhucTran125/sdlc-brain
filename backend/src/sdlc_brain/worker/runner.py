@@ -19,7 +19,6 @@ from ..guard import GuardConfig, load_guard_config
 from ..services.mr import HostFactory, default_hosts, open_merge_request
 from ..services.process import abandon_submission, process_submission, repair_submission
 from ..services.providers import ProviderFactory
-from ..services.qualify import run_qualification
 from ..settings import Settings
 from ..telemetry import span
 
@@ -96,10 +95,7 @@ def handlers(
             session, int(job.payload["submission_id"]), hosts(project) if project else None
         )
 
-    def qualify(session: Session, job: Job) -> None:
-        run_qualification(session, settings, cfg)
-
-    return {"process": process, "repair": repair, "mr": open_mr, "qualify": qualify}
+    return {"process": process, "repair": repair, "mr": open_mr}
 
 
 def run_once(

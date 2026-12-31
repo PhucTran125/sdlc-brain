@@ -16,7 +16,6 @@ def oauth_settings(tmp_path, **extra):
     base = {
         "raw_store_dir": str(tmp_path),
         "guard_config": None,
-        "llm_config": "none",
         "auth_mode": "oauth",
         "session_key": KEY,
         "secret_key": "s" * 40,
@@ -73,7 +72,12 @@ def test_login_flow_sets_signed_cookie_and_me(engine, db, tmp_path):
     assert done.status_code == 303 and done.headers["location"] == "/"
     assert verify(client.cookies[COOKIE], KEY) == "boss"
     me = client.get("/api/auth/me").json()
-    assert me == {"user": "boss", "is_admin": True, "auth_mode": "oauth"}
+    assert me == {
+        "user": "boss",
+        "is_admin": True,
+        "auth_mode": "oauth",
+        "ai_mode": "demo",
+    }
     assert client.post("/api/auth/logout").status_code == 204
     assert client.get("/api/auth/me").status_code == 401
 
@@ -117,23 +121,21 @@ def test_cookie_flags(engine, db, tmp_path):
 def test_rate_limit_returns_429_with_retry_after(engine, db, tmp_path):
     now = {"t": 0.0}
     limiter = Limiter(clock=lambda: now["t"])
-    settings = Settings(raw_store_dir=str(tmp_path), guard_config=None, llm_config="none")
+    settings = Settings(raw_store_dir=str(tmp_path), guard_config=None)
     client = TestClient(create_app(settings, engine=engine, providers=scripted(), limiter=limiter))
-    codes = [client.post("/api/llm/profiles/zz/test").status_code for _ in range(11)]
-    assert codes[:10] == [404] * 10 and codes[10] == 429
-    last = client.post("/api/llm/profiles/zz/test")
+    codes = [client.get("/api/auth/login").status_code for _ in range(21)]
+    assert codes[:20] == [409] * 20 and codes[20] == 429
+    last = client.get("/api/auth/login")
     assert last.headers["content-type"].startswith("application/problem+json")
     assert int(last.headers["retry-after"]) >= 1
     now["t"] = 120.0
-    assert client.post("/api/llm/profiles/zz/test").status_code == 404
+    assert client.get("/api/auth/login").status_code == 409
 
 
 def test_rate_limit_can_be_disabled(engine, db, tmp_path):
-    settings = Settings(
-        raw_store_dir=str(tmp_path), guard_config=None, llm_config="none", rate_limit=False
-    )
+    settings = Settings(raw_store_dir=str(tmp_path), guard_config=None, rate_limit=False)
     client = TestClient(create_app(settings, engine=engine, providers=scripted()))
-    assert {client.post("/api/llm/profiles/zz/test").status_code for _ in range(15)} == {404}
+    assert {client.get("/api/auth/login").status_code for _ in range(25)} == {409}
 
 
 def test_limiter_window_slides():
