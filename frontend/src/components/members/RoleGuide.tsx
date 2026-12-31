@@ -12,7 +12,7 @@ export function RoleGuide({ guide }: { guide: Guide }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">Bảng này là quy định chung của hệ thống, chỉ để xem. Có nhiều vai trò thì được cộng quyền.</p>
-      <Table caption="Quyền của từng vai trò">
+      <Table caption="Quyền của từng vai trò" className="min-w-[60rem]">
         <thead>
           <tr>
             <Th>Việc</Th>

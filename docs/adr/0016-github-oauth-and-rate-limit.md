@@ -1,6 +1,6 @@
 # ADR-0016: Đăng nhập GitHub OAuth, danh sách cho phép, giới hạn tần suất trong tiến trình
 
-* Trạng thái: chấp nhận
+* Trạng thái: đã thay bằng ADR-0019
 * Ngày: 2026-12-07
 
 ## Bối cảnh và vấn đề

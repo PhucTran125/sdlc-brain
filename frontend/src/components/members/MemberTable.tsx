@@ -60,7 +60,7 @@ export function MemberTable({ projectId, guide, members, canEdit, onChanged }: P
   const nameOf = (key: Role) => guide.roles.find((r) => r.key === key)?.name ?? key;
   return (
     <>
-      <Table caption="Thành viên dự án">
+      <Table caption="Thành viên dự án" className="min-w-[44rem]">
         <thead><tr><Th>Mã nhân viên</Th><Th>Họ tên</Th><Th>Vai trò</Th>{canEdit ? <Th>Thao tác</Th> : null}</tr></thead>
         <tbody>
           {members.map((m) => (

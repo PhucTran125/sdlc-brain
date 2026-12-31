@@ -1,6 +1,6 @@
 # ADR-0015: Cấu hình LLM trong DB, khóa API mã hóa, đọc lại ở mỗi job
 
-* Trạng thái: chấp nhận
+* Trạng thái: đã thay bằng ADR-0020
 * Ngày: 2026-12-07
 
 ## Bối cảnh và vấn đề

@@ -1,6 +1,6 @@
 # ADR-0013: Xác thực dev + cookie ký HMAC, kiểm Origin cho thao tác ghi
 
-* Trạng thái: chấp nhận
+* Trạng thái: chấp nhận phần kiểm Origin; phần đăng nhập đã thay bằng ADR-0019
 * Ngày: 2026-12-07
 
 ## Bối cảnh và vấn đề

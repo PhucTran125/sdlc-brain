@@ -17,7 +17,7 @@ function State({ account }: { account: Account }) {
 
 export function AccountTable({ accounts, onAsk }: Props) {
   return (
-    <Table caption="Danh sách tài khoản">
+    <Table caption="Danh sách tài khoản" className="min-w-[56rem]">
       <thead>
         <tr><Th>Mã nhân viên</Th><Th>Họ tên</Th><Th>Trạng thái</Th><Th>Đăng nhập gần nhất</Th><Th>Thao tác</Th></tr>
       </thead>

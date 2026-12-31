@@ -13,7 +13,15 @@ export KB_GUARD_CONFIG="../config/guard.yaml"
 export KB_SECRET_KEY="e2e-secret-key-e2e-secret-key-1234"
 export KB_RAW_STORE_DIR="$(mktemp -d)"
 export KB_LOG_LEVEL=WARNING
-uv run alembic downgrade base
+uv run python - <<'PY'
+import os
+
+from sqlalchemy import create_engine, text
+
+with create_engine(os.environ["KB_DATABASE_URL"]).begin() as conn:
+    conn.execute(text("DROP SCHEMA public CASCADE"))
+    conn.execute(text("CREATE SCHEMA public"))
+PY
 uv run alembic upgrade head
 uv run kb create-admin qt01 --name "Quản Trị" > "$auth/admin.txt"
 uv run python "$gitlab" &
