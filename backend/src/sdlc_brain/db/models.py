@@ -77,6 +77,19 @@ class Project(Base):
     created_at: Mapped[dt.datetime] = now_column()
 
 
+class ProjectMember(Base):
+    __tablename__ = "project_member"
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), primary_key=True
+    )
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    role: Mapped[str] = mapped_column(String(20), primary_key=True)
+    added_by_id: Mapped[int | None] = account_column()
+    created_at: Mapped[dt.datetime] = now_column()
+
+
 class RawItem(Base):
     __tablename__ = "raw_item"
     __table_args__ = (UniqueConstraint("project_id", "sha256"),)
