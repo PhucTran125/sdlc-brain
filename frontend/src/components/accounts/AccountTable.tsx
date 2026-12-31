@@ -33,7 +33,7 @@ export function AccountTable({ accounts, onAsk }: Props) {
             <Td>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" aria-label={`Cấp lại mật khẩu cho ${account.code}`} onClick={() => onAsk("reset", account)}>Cấp lại mật khẩu</Button>
-                <Button size="sm" variant="ghost" aria-label={`${account.is_admin ? "Bỏ quyền quản trị của" : "Đặt làm quản trị"} ${account.code}`} onClick={() => onAsk(account.is_admin ? "drop-admin" : "make-admin", account)}>
+                <Button size="sm" variant="ghost" aria-label={`${account.is_admin ? "Bỏ quản trị của" : "Đặt làm quản trị"} ${account.code}`} onClick={() => onAsk(account.is_admin ? "drop-admin" : "make-admin", account)}>
                   {account.is_admin ? "Bỏ quản trị" : "Đặt làm quản trị"}
                 </Button>
                 <Button size="sm" variant={account.is_active ? "danger" : "secondary"} aria-label={`${account.is_active ? "Khóa" : "Mở khóa"} ${account.code}`} onClick={() => onAsk(account.is_active ? "lock" : "unlock", account)}>
