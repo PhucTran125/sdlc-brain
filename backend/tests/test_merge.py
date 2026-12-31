@@ -1,4 +1,6 @@
+import json
 import threading
+import time
 from types import SimpleNamespace
 
 import httpx
@@ -7,10 +9,13 @@ from sqlalchemy import func, select, update
 
 from sdlc_brain.api.app import create_app
 from sdlc_brain.db.models import AuditEvent, GitServer, GitToken, Job, Project, Submission
-from sdlc_brain.githost import GitHostError, GitHubHost, GitLabHost
+from sdlc_brain.githost import GitHostError, GitHubHost, GitLabHost, Review
 from sdlc_brain.guard import GuardConfig
+from sdlc_brain.guard.context import KbContext
+from sdlc_brain.guard.machine import run_machine
 from sdlc_brain.services.access import Role
-from sdlc_brain.services.ingest import ingest_raw
+from sdlc_brain.services.ingest import ingest_raw, load_segments
+from sdlc_brain.services.persist import load_items
 from sdlc_brain.services.process import process_submission
 from sdlc_brain.services.submissions import create_submission
 from sdlc_brain.settings import Settings
@@ -201,19 +206,19 @@ def test_request_from_before_the_upgrade_is_left_to_git(world):
 
 
 def test_failure_to_open_is_shown_and_can_be_tried_again(world):
-    world.host.broken = "POST /commits trả 500"
+    world.host.broken = GitHostError("POST /commits trả 500", 500)
     client = world.client("dev")
     client.post(f"{world.path}/merge-request")
     world.work()
     failed = client.get(world.path).json()
-    assert failed["status"] == "warned" and "500" in failed["mr_error"]
+    assert failed["status"] == "warned" and "thử lại" in failed["mr_error"]
     world.host.broken = None
     again = client.post(f"{world.path}/merge-request").json()
     assert again["mr_error"] is None
     world.work()
     done = client.get(world.path).json()
     assert done["status"] == "mr_opened" and done["mr_error"] is None
-    assert set(world.host.branches) == {"kb-draft/s1", "kb-draft/s1-2"}
+    assert len(world.host.branches) == 1
 
 
 def test_worker_crash_while_opening_frees_the_batch(engine, world):
@@ -265,6 +270,196 @@ def test_merging_needs_your_own_token(world):
     world.db.commit()
     refused = world.client("ba").post(f"{world.path}/merge")
     assert refused.status_code == 409 and refused.json()["code"] == "git_token_required"
+
+
+def second_batch(world):
+    sub = create_submission(
+        world.db, project_id=world.project, raw_ids=[1], title="Lô 2", user=world.people["dev"]
+    )
+    world.db.commit()
+    process_submission(world.db, sub.id, Settings(guard_config=None), scripted(), GuardConfig())
+    world.db.commit()
+    world.work()
+    return f"/api/submissions/{sub.id}"
+
+
+def ids(host):
+    return {p.rsplit("/", 1)[1].removesuffix(".md") for p in host.files}
+
+
+def test_later_batch_never_overwrites_approved_knowledge(world):
+    second = second_batch(world)
+    opened(world)
+    ba = world.client("ba")
+    assert ba.post(f"{world.path}/merge").status_code == 200
+    approved = dict(world.host.files)
+    assert ba.post(f"{second}/merge-request").status_code == 202
+    world.work()
+    assert ba.get(second).json()["mr_error"] is None
+    assert ba.post(f"{second}/merge").status_code == 200
+    assert {p: world.host.files[p] for p in approved} == approved
+    assert len(world.host.files) == 2 * len(approved)
+    assert {"RULE-0001", "RULE-0003", "FEAT-0002", "TERM-don-nong-2"} <= ids(world.host)
+    assert "RULE-0001 → RULE-0003" in world.host.reviews[1][2]
+
+
+def test_new_ids_are_used_everywhere_in_the_batch(world):
+    second = second_batch(world)
+    opened(world)
+    ba = world.client("ba")
+    ba.post(f"{world.path}/merge")
+    ba.post(f"{second}/merge-request")
+    world.work()
+    seen = ba.get(f"{second}/compare").json()
+    shown = {i["kb_id"] for i in seen["items"]}
+    assert shown.isdisjoint({"RULE-0001", "FEAT-0001", "TC-0001", "Q-0001"})
+    text = json.dumps(seen["items"], ensure_ascii=False) + json.dumps(seen["findings"])
+    for old in ("RULE-0001", "RULE-0002", "FEAT-0001", "TC-0001", "Q-0001"):
+        assert old not in text, old
+    assert "AC-FEAT-0002-1" in text
+    assert {q["kb_id"] for q in ba.get(f"{second}/questions").json()} <= shown
+    items = load_items(world.db, 2, 1)
+    segments, ranks = load_segments(world.db, [1])
+    context = KbContext(
+        items=items, segments={s.id: s for s in segments}, existing_ids=ids(world.host), ranks=ranks
+    )
+    assert [f for f in run_machine(context, GuardConfig()) if f.severity == "blocker"] == []
+
+
+def test_two_open_proposals_with_the_same_ids_end_well(world):
+    second = second_batch(world)
+    opened(world)
+    [first] = world.host.branches.values()
+    first["kb/rules/RULE-0001.md"] = "quy tắc khác, đã duyệt"
+    ba = world.client("ba")
+    ba.post(f"{second}/merge-request")
+    world.work()
+    assert ba.post(f"{world.path}/merge").status_code == 200
+    approved = dict(world.host.files)
+    clash = ba.post(f"{second}/merge")
+    assert clash.status_code == 409 and "Rút đề xuất" in clash.json()["detail"]
+    back = ba.post(f"{second}/withdraw").json()
+    assert back["status"] == "warned" and back["mr_url"] is None and world.host.closed == [2]
+    ba.post(f"{second}/merge-request")
+    world.work()
+    assert ba.post(f"{second}/merge").status_code == 200
+    assert {p: world.host.files[p] for p in approved} == approved
+
+
+def test_failed_openings_never_use_up_the_batch(world):
+    client = world.client("dev")
+    world.host.review_broken = GitHostError(
+        "POST /merge_requests trả 403", 403, "Merge Request: Create"
+    )
+    for _ in range(7):
+        assert client.post(f"{world.path}/merge-request").status_code == 202
+        world.work()
+    failed = client.get(world.path).json()["mr_error"]
+    assert "Merge Request: Create" in failed and "/api/v4" not in failed and "trả 403" not in failed
+    world.host.review_broken = None
+    client.post(f"{world.path}/merge-request")
+    world.work()
+    assert client.get(world.path).json()["status"] == "mr_opened"
+
+
+@pytest.mark.parametrize(
+    "status,words",
+    [
+        (401, "token mới"),
+        (403, "thiếu quyền"),
+        (404, "Không thấy kho"),
+        (400, "từ chối"),
+        (None, "thử lại"),
+    ],
+)
+def test_opening_errors_are_plain_vietnamese(world, status, words):
+    world.host.broken = GitHostError("POST /api/v4/projects/g%2Fkb trả lỗi", status)
+    client = world.client("dev")
+    client.post(f"{world.path}/merge-request")
+    world.work()
+    message = client.get(world.path).json()["mr_error"]
+    assert words in message and "/api/v4" not in message
+
+
+@pytest.mark.parametrize(
+    "role,allowed", [("dev", True), ("ba", True), ("viewer", False), ("pm", False)]
+)
+def test_who_can_withdraw(world, role, allowed):
+    opened(world)
+    reply = world.client(role).post(f"{world.path}/withdraw")
+    assert reply.status_code == (200 if allowed else 403)
+
+
+def test_withdrawing_when_the_repo_is_gone_frees_the_project(world):
+    opened(world)
+    world.host.unreadable = GitHostError("GET /merge_requests/1 trả 404", 404)
+    lead = world.client("project_admin")
+    move = {"git_server_id": world.server, "git_project": "g/ten-moi"}
+    assert lead.put(f"/api/projects/{world.project}/git", json=move).status_code == 409
+    seen = world.client("ba").post(f"{world.path}/withdraw").json()
+    assert seen["status"] == "warned" and "trên Git" in seen["mr_error"]
+    assert lead.put(f"/api/projects/{world.project}/git", json=move).status_code == 200
+    assert ("mr.withdraw", "ba") in events(world)
+
+
+def test_withdrawing_a_merged_request_records_the_merge(world):
+    opened(world)
+    world.host.state = "merged"
+    seen = world.client("ba").post(f"{world.path}/withdraw").json()
+    assert seen["status"] == "merged" and world.host.closed == []
+
+
+def test_repo_cannot_change_while_a_request_is_being_opened(world):
+    world.client("dev").post(f"{world.path}/merge-request")
+    move = {"git_server_id": world.server, "git_project": "g/khac"}
+    lead = world.client("project_admin")
+    assert lead.put(f"/api/projects/{world.project}/git", json=move).status_code == 409
+
+
+def test_removed_member_does_not_open_a_request_later(world):
+    world.client("dev").post(f"{world.path}/merge-request")
+    world.client("project_admin").delete(
+        f"/api/projects/{world.project}/members/{world.people['dev'].id}"
+    )
+    world.work()
+    seen = world.client("ba").get(world.path).json()
+    assert seen["status"] == "warned" and "không còn quyền" in seen["mr_error"]
+    assert world.host.branches == {}
+
+
+def test_status_sync_is_audited(world):
+    opened(world)
+    world.host.state = "merged"
+    world.client("viewer").post(f"{world.path}/sync-review")
+    assert ("mr.synced", "viewer") in events(world)
+
+
+def test_slow_git_does_not_freeze_everyone_else(world):
+    opened(world)
+    gate, waiting = threading.Event(), []
+
+    def slow(number):
+        waiting.append(1)
+        gate.wait(20)
+        return Review(number=number, url="u", state="open")
+
+    world.host.review_state = slow
+    client = world.client("ba")
+    threads = [
+        threading.Thread(target=client.post, args=(f"{world.path}/sync-review",)) for _ in range(25)
+    ]
+    for t in threads:
+        t.start()
+    while not waiting:
+        time.sleep(0.01)
+    started = time.monotonic()
+    try:
+        assert client.get("/api/auth/me").status_code == 200
+        assert time.monotonic() - started < 2
+    finally:
+        gate.set()
+        for t in threads:
+            t.join()
 
 
 def test_gitlab_merge_call():

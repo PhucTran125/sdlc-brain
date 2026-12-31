@@ -11,6 +11,7 @@ from ..services import audit
 from ..services import git_access as svc
 from ..vault import VaultError
 from .deps import AdminDep, GuardDep, SessionDep, SettingsDep, UserDep
+from .git_turn import git_turn
 from .problems import Problem
 from .ratelimit import WriteLimit, spend
 from .schemas_git import GitServerIn, GitServerOut, GitTokenIn, GitTokenOut
@@ -78,7 +79,8 @@ def save_my_token(
     spend(request, ("git-token", str(user.id)), 10, 60)
     transport = request.app.state.git_transport
     try:
-        row = svc.save_token(session, user, server, body.token, settings, transport)
+        with git_turn(request, session):
+            row = svc.save_token(session, user, server, body.token, settings, transport)
     except (svc.GitSetupError, VaultError) as exc:
         raise Problem(422, str(exc)) from exc
     audit.record(session, user, "git_token.save", "git_server", server.id)

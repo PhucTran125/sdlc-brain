@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sdlc_brain.api.app import create_app
 from sdlc_brain.cli import main
 from sdlc_brain.db.models import Account, AuditEvent
-from sdlc_brain.services.accounts import AccountError, by_code, update_account
+from sdlc_brain.services.accounts import AccountError, by_code, dev_account, update_account
 
 from .people import PASSWORD, make_account, sign_in
 from .scripts import scripted
@@ -80,6 +80,13 @@ def test_last_working_admin_cannot_be_removed(db, boss, change):
     second = make_account(db, "qt02", is_admin=True)
     assert boss.patch(f"/api/accounts/{second.id}", json=change).status_code == 200
     assert boss.patch(f"/api/accounts/{me['id']}", json=change).status_code == 409
+
+
+def test_leftover_dev_admin_does_not_count_as_a_working_admin(db, boss):
+    dev_account(db, "dev-ba")
+    db.commit()
+    me = next(a for a in boss.get("/api/accounts").json() if a["code"] == "qt01")
+    assert boss.patch(f"/api/accounts/{me['id']}", json={"is_admin": False}).status_code == 409
 
 
 def test_two_admins_removing_each_other_leave_one(engine, db):

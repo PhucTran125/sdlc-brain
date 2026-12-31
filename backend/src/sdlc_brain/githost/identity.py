@@ -10,8 +10,6 @@ import httpx
 from .base import GitHostError
 from .http import Api
 
-NO_API = {"read_api", "read_user", "read_repository", "write_repository"}
-
 
 @dataclass(frozen=True)
 class GitIdentity:
@@ -20,7 +18,8 @@ class GitIdentity:
 
 
 class TokenRejected(GitHostError):
-    pass
+    def __init__(self, message: str) -> None:
+        super().__init__(message, plain=True)
 
 
 def _date(value: object) -> dt.date | None:
@@ -51,7 +50,7 @@ def _gitlab(base_url: str, token: str, transport: httpx.BaseTransport | None) ->
             return GitIdentity(username)
         raise
     scopes = set(about.get("scopes") or [])
-    if scopes and scopes <= NO_API and not about.get("granular_scopes"):
+    if scopes and "api" not in scopes and not about.get("granular_scopes"):
         raise TokenRejected("Token chưa mở được MR và merge: cần quyền api")
     return GitIdentity(username, _date(about.get("expires_at")))
 
@@ -69,4 +68,4 @@ def identify(
     try:
         return look(base_url, token, transport)
     except (KeyError, TypeError, ValueError) as exc:
-        raise GitHostError("Địa chỉ này không trả lời như một máy chủ Git") from exc
+        raise GitHostError("Địa chỉ này không trả lời như một máy chủ Git", plain=True) from exc

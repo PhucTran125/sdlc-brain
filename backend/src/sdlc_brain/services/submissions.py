@@ -62,7 +62,7 @@ def submit_answers(
     user: db.Account,
     max_bytes: int,
 ) -> db.Submission:
-    sub = session.get(db.Submission, submission_id, with_for_update=True)
+    sub = session.get(db.Submission, submission_id, with_for_update=True, populate_existing=True)
     if sub is None:
         raise SubmissionError("không có bài nộp")
     if sub.status not in ANSWERABLE:
@@ -104,7 +104,7 @@ def submit_answers(
 
 
 def retry_submission(session: Session, submission_id: int, user: db.Account) -> db.Submission:
-    sub = session.get(db.Submission, submission_id, with_for_update=True)
+    sub = session.get(db.Submission, submission_id, with_for_update=True, populate_existing=True)
     if sub is None or sub.status != "error":
         raise SubmissionError("chỉ chạy lại được bài nộp bị lỗi")
     sub.status = "queued"

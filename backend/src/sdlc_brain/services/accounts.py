@@ -8,7 +8,7 @@ import secrets
 import unicodedata
 from functools import lru_cache
 
-from sqlalchemy import CursorResult, delete, select, update
+from sqlalchemy import CursorResult, delete, exists, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -185,6 +185,10 @@ def change_password(session: Session, account: Account, current: str, new: str) 
     return _open_session(session, account)
 
 
+def has_real_users(session: Session) -> bool:
+    return bool(session.scalar(select(exists().where(Account.last_login_at.is_not(None)))))
+
+
 def dev_account(session: Session, code: str) -> Account:
     found = by_code(session, code)
     if found is not None:
@@ -204,16 +208,21 @@ def dev_account(session: Session, code: str) -> Account:
     return session.execute(select(Account).where(Account.code_key == code_key(code))).scalar_one()
 
 
+def _forget_git_tokens(session: Session, account: Account) -> None:
+    session.execute(delete(GitToken).where(GitToken.account_id == account.id))
+
+
 def reset_password(session: Session, account: Account) -> str:
     plain = give_temporary_password(account)
     end_sessions(session, account.id)
+    _forget_git_tokens(session, account)
     return plain
 
 
 def _keep_one_admin(session: Session, account: Account) -> None:
     working = session.scalars(
         select(Account.id)
-        .where(Account.is_admin, Account.is_active)
+        .where(Account.is_admin, Account.is_active, Account.password_hash.is_not(None))
         .order_by(Account.id)
         .with_for_update()
     ).all()
@@ -239,7 +248,7 @@ def update_account(
         account.is_active = is_active
     if is_active is False:
         end_sessions(session, account.id)
-        session.execute(delete(GitToken).where(GitToken.account_id == account.id))
+        _forget_git_tokens(session, account)
     session.flush()
 
 

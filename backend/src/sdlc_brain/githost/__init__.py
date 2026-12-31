@@ -4,7 +4,16 @@ from __future__ import annotations
 
 import httpx
 
-from .base import ALLOWED_ROOT, Commit, GitHost, GitHostError, Review, check_paths, ids_from_paths
+from .base import (
+    ALLOWED_ROOT,
+    Base,
+    Commit,
+    GitHost,
+    GitHostError,
+    Review,
+    check_paths,
+    ids_from_paths,
+)
 from .github import GitHubHost
 from .gitlab import GitLabHost
 from .identity import GitIdentity, TokenRejected, identify
@@ -27,6 +36,7 @@ def host_for(
 
 __all__ = [
     "ALLOWED_ROOT",
+    "Base",
     "Commit",
     "GitHost",
     "GitHostError",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -14,14 +14,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..db import models as tables
-from ..githost import GitHostError
+from ..githost import GitHost, GitHostError
 from ..services.access import Permission
 from ..services.git_access import HostFactory
-from ..services.mr import MergeRequestError, merge, request_opening, sync_review
+from ..services.git_errors import explain
+from ..services.mr import MergeRequestError, merge, request_opening, sync_review, withdraw
 from ..services.submissions import SubmissionError, retry_submission, submit_answers
 from .access import in_submission, permissions_for, require_git_token
 from .auth import find_account, must_change_password
 from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, require_ai
+from .git_turn import git_turn
 from .problems import Problem
 from .ratelimit import WriteLimit
 from .schemas import (
@@ -185,29 +187,42 @@ def request_merge_request(sub: CanPropose, session: SessionDep, user: UserDep) -
     return sub
 
 
-@router.post("/{submission_id}/merge", response_model=SubmissionOut)
-def merge_into_repo(
-    sub: CanApprove, request: Request, session: SessionDep, user: UserDep
+GitAction = Callable[[Session, int, tables.Account, GitHost | None], tables.Submission | str]
+
+
+def _on_git(
+    action: GitAction, sub: tables.Submission, request: Request, session: Session, user: UserDep
 ) -> tables.Submission:
     project = _project_of(session, sub)
     require_git_token(session, project, user)
     hosts: HostFactory = request.app.state.hosts
     try:
-        return merge(session, sub.id, user, hosts(session, project, user))
-    except (MergeRequestError, GitHostError) as exc:
+        with git_turn(request, session):
+            action(session, sub.id, user, hosts(session, project, user))
+    except MergeRequestError as exc:
         raise Problem(409, str(exc)) from exc
+    except GitHostError as exc:
+        raise Problem(409, explain(exc, "đọc kho")) from exc
+    return sub
+
+
+@router.post("/{submission_id}/merge", response_model=SubmissionOut)
+def merge_into_repo(
+    sub: CanApprove, request: Request, session: SessionDep, user: UserDep
+) -> tables.Submission:
+    return _on_git(merge, sub, request, session, user)
+
+
+@router.post("/{submission_id}/withdraw", response_model=SubmissionOut)
+def withdraw_proposal(
+    sub: CanPropose, request: Request, session: SessionDep, user: UserDep
+) -> tables.Submission:
+    return _on_git(withdraw, sub, request, session, user)
 
 
 @router.post("/{submission_id}/sync-review", response_model=SubmissionOut)
 def sync(sub: CanView, request: Request, session: SessionDep, user: UserDep) -> tables.Submission:
-    project = _project_of(session, sub)
-    require_git_token(session, project, user)
-    hosts: HostFactory = request.app.state.hosts
-    try:
-        sync_review(session, sub.id, hosts(session, project, user))
-    except (MergeRequestError, GitHostError) as exc:
-        raise Problem(409, str(exc)) from exc
-    return sub
+    return _on_git(sync_review, sub, request, session, user)
 
 
 @router.get("/{submission_id}/report", response_model=dict[str, str])

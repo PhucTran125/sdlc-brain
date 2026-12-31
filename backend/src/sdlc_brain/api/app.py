@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -29,6 +30,7 @@ from . import (
     routes_projects,
     routes_submissions,
 )
+from .git_turn import SLOTS
 from .ratelimit import Limiter
 
 log = logging.getLogger("sdlc_brain.api")
@@ -59,6 +61,7 @@ def create_app(
     app.state.limiter = limiter if limiter is not None else Limiter()
     app.state.sse_interval = sse_interval
     app.state.git_transport = git_transport
+    app.state.git_slots = threading.BoundedSemaphore(SLOTS)
     app.state.hosts = hosts or default_hosts(settings, git_transport)
     problems.install(app)
 

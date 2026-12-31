@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -12,13 +13,28 @@ from .base import GitHostError
 RETRY_STATUS = {429, 500, 502, 503, 504}
 ATTEMPTS = 3
 
+NAMED = re.compile(r"\[([\w ]+: [\w ]+)\]")
+
+
+def _missing(resp: httpx.Response) -> str | None:
+    if resp.status_code != 403:
+        return None
+    if "insufficient_granular_scope" in resp.text:
+        found = NAMED.search(resp.text)
+        return found[1] if found else None
+    named: str | None = resp.headers.get("x-accepted-github-permissions")
+    return named
+
 
 class Api:
     def __init__(
         self, base_url: str, headers: dict[str, str], transport: httpx.BaseTransport | None = None
     ) -> None:
         self.client = httpx.Client(
-            base_url=base_url, headers=headers, transport=transport, timeout=30.0
+            base_url=base_url,
+            headers=headers,
+            transport=transport,
+            timeout=httpx.Timeout(20.0, connect=5.0),
         )
 
     def call(self, method: str, path: str, **kwargs: Any) -> Any:
@@ -45,7 +61,9 @@ class Api:
     @staticmethod
     def _checked(resp: httpx.Response, method: str, path: str) -> httpx.Response:
         if resp.status_code >= 300:
-            raise GitHostError(f"{method} {path} trả {resp.status_code}", resp.status_code)
+            raise GitHostError(
+                f"{method} {path} trả {resp.status_code}", resp.status_code, _missing(resp)
+            )
         return resp
 
     def alive(self, path: str) -> bool:

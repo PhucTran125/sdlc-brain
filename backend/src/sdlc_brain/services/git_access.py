@@ -15,8 +15,10 @@ from ..githost import GitHost, GitHostError, host_for, identify
 from ..settings import Settings
 from ..vault import VaultError, hint, seal, unseal
 from .accounts import now
+from .git_errors import explain
 
 HostFactory = Callable[[Session, Project, Account], GitHost | None]
+REPO_LOCK = 7_301
 LOCAL_HOSTS = {"localhost", "127.0.0.1"}
 TOKEN = re.compile(r"[\x21-\x7e]{8,500}")
 REPO = re.compile(r"[A-Za-z0-9_][\w.\-]*(/[A-Za-z0-9_][\w.\-]*)+", re.ASCII)
@@ -33,7 +35,7 @@ class GitConflict(GitSetupError):
 
 class GitTokenMissing(GitHostError):
     def __init__(self, server: GitServer) -> None:
-        super().__init__(f"Bạn chưa nhập token cho {server.name}")
+        super().__init__(f"Bạn chưa nhập token cho {server.name}", plain=True)
 
 
 def clean_base_url(raw: str) -> str:
@@ -91,15 +93,23 @@ def set_project_repo(
         if session.get(GitServer, server_id) is None:
             raise GitSetupError("Không có máy chủ Git này")
         wanted = (server_id, clean_repo(repo), clean_branch(branch))
+    session.execute(select(func.pg_advisory_xact_lock(REPO_LOCK)))
+    session.refresh(project, with_for_update=True)
     if wanted == (project.git_server_id, project.git_project, project.git_base_branch):
         return
     waiting = session.scalar(
         select(func.count())
         .select_from(Submission)
-        .where(Submission.project_id == project.id, Submission.status == "mr_opened")
+        .where(
+            Submission.project_id == project.id,
+            Submission.status.in_(("mr_opening", "mr_opened")),
+        )
     )
     if waiting:
-        raise GitConflict(f"Còn {waiting} MR đang mở, merge hoặc đóng trước khi đổi kho")
+        raise GitConflict(
+            f"Còn {waiting} lô đang có MR ở kho cũ. Vào từng lô để merge, hoặc bấm Rút đề xuất,"
+            " rồi mới đổi kho được"
+        )
     if wanted[1] is not None and _taken(session, project, server_id, wanted[1]):
         raise GitConflict("Kho này đã được một dự án khác dùng")
     project.git_server_id, project.git_project, project.git_base_branch = wanted
@@ -131,7 +141,7 @@ def save_token(
     try:
         who = identify(server.kind, server.base_url, token, transport)
     except GitHostError as exc:
-        raise GitSetupError(str(exc)) from exc
+        raise GitSetupError(explain(exc, "đọc tài khoản")) from exc
     row = session.get(GitToken, (account.id, server.id))
     if row is None:
         row = GitToken(account_id=account.id, server_id=server.id)
@@ -164,7 +174,7 @@ def default_hosts(settings: Settings, transport: httpx.BaseTransport | None = No
         try:
             token = unseal(row.token_sealed, settings.secret_key)
         except VaultError as exc:
-            raise GitHostError(str(exc)) from exc
+            raise GitHostError(str(exc), plain=True) from exc
         return host_for(
             server.kind,
             server.base_url,

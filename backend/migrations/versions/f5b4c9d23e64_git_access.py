@@ -25,14 +25,28 @@ NAMES = {'github': 'GitHub', 'gitlab': 'GitLab'}
 WITH_REPO = "git_host = :kind AND git_project IS NOT NULL AND git_project <> ''"
 
 
-def _move_projects(kind: str) -> None:
-    bind = op.get_bind()
-    used = bind.execute(
+NEED_URL = (
+    'Có dự án đang dùng GitLab nhưng chưa biết địa chỉ máy chủ. Đặt KB_GIT_BASE_URL (GitLab riêng '
+    'của công ty, hoặc https://gitlab.com) cho bước migrate rồi chạy lại. Chưa có gì bị thay đổi.'
+)
+
+
+def _used(kind: str) -> bool:
+    count = op.get_bind().execute(
         sa.text(f'SELECT count(*) FROM project WHERE {WITH_REPO}'), {'kind': kind}
     ).scalar()
-    if not used:
+    return bool(count)
+
+
+def _move_projects(kind: str) -> None:
+    if not _used(kind):
         return
-    configured = os.environ.get('KB_GIT_BASE_URL') if kind == 'gitlab' else None
+    bind = op.get_bind()
+    configured = os.environ.get('KB_GIT_BASE_URL')
+    if kind == 'gitlab' and not configured:
+        raise RuntimeError(NEED_URL)
+    if kind == 'github' and _used('gitlab'):
+        configured = None
     server = bind.execute(
         sa.text('INSERT INTO git_server (kind, name, base_url) VALUES (:k, :n, :u) RETURNING id'),
         {'k': kind, 'n': NAMES[kind], 'u': (configured or DEFAULT_URLS[kind]).rstrip('/')},

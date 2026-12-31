@@ -13,7 +13,7 @@ from sdlc_brain.services.git_access import GitTokenMissing, default_hosts
 from sdlc_brain.services.ingest import ingest_raw
 from sdlc_brain.store import LocalRawStore
 
-from .people import join, make_account, sign_in
+from .people import PASSWORD, join, make_account, sign_in
 from .scripts import SAMPLES, scripted
 from .test_auth import password_settings
 
@@ -23,6 +23,7 @@ TOKENS = {
     "glpat-binh-02": {"username": "binh.tran", "scopes": ["api"], "expires_at": None},
     "glpat-doc-003": {"username": "chi", "scopes": ["read_api"], "expires_at": None},
     "glpat-push-04": {"username": "chi", "scopes": ["write_repository"], "expires_at": None},
+    "glpat-xoay-06": {"username": "chi", "scopes": ["read_api", "self_rotate"], "expires_at": None},
     "glpat-nho-005": {"username": "chi", "scopes": [], "granular_scopes": [{"project_id": 1}]},
 }
 
@@ -50,6 +51,8 @@ class Lab:
             return httpx.Response(200, json={"username": known["username"]})
         if request.url.path == "/api/v4/personal_access_tokens/self":
             return httpx.Response(404, json={}) if self.old else httpx.Response(200, json=known)
+        if "/repository/branches/" in request.url.path:
+            return httpx.Response(200, json={"commit": {"id": "base1"}})
         return httpx.Response(200, json=[])
 
 
@@ -114,7 +117,13 @@ def test_nobody_else_sees_my_token(world):
 
 
 @pytest.mark.parametrize(
-    "bad,hint", [("glpat-sai", "chưa đúng"), ("glpat-doc-003", "api"), ("glpat-push-04", "api")]
+    "bad,hint",
+    [
+        ("glpat-sai", "chưa đúng"),
+        ("glpat-doc-003", "api"),
+        ("glpat-push-04", "api"),
+        ("glpat-xoay-06", "api"),
+    ],
 )
 def test_unusable_token_is_explained_and_the_old_one_stays(world, bad, hint):
     save(world, world.an, "glpat-an-0001")
@@ -157,7 +166,7 @@ def test_each_person_uses_their_own_token(world):
     world.lab.seen.clear()
     for account in (world.an_account, world.binh_account):
         hosts(world.db, project, account).list_files("kb")
-    assert [token for _, _, token in world.lab.seen] == ["glpat-an-0001", "glpat-binh-02"]
+    assert [t for _, _, t in world.lab.seen] == ["glpat-an-0001"] * 2 + ["glpat-binh-02"] * 2
     boss = world.db.merge(make_account(world.db, "qt02", is_admin=True))
     with pytest.raises(GitTokenMissing, match="GitLab công ty"):
         hosts(world.db, project, boss)
@@ -170,6 +179,20 @@ def test_locking_an_account_deletes_its_tokens(world):
     save(world, world.binh, "glpat-binh-02")
     world.boss.patch(f"/api/accounts/{world.an_account.id}", json={"is_active": False})
     assert world.db.scalars(select(GitToken.account_id)).all() == [world.binh_account.id]
+
+
+def test_admin_resetting_a_password_cannot_borrow_the_token(world):
+    save(world, world.an, "glpat-an-0001")
+    path = f"/api/accounts/{world.an_account.id}/reset-password"
+    assert world.boss.post(path).status_code == 200
+    assert world.db.scalars(select(GitToken)).all() == []
+
+
+def test_changing_my_own_password_keeps_the_token(world):
+    save(world, world.an, "glpat-an-0001")
+    body = {"current": PASSWORD, "new": "đồng lúa chín vàng ươm"}
+    assert world.an.post("/api/auth/password", json=body).status_code == 204
+    assert len(world.an.get("/api/me/git-tokens").json()) == 1
 
 
 def test_removing_my_token(world):

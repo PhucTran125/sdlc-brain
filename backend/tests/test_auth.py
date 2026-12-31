@@ -253,3 +253,22 @@ def test_list_settings_accept_comma_or_json(monkeypatch):
     assert Settings().allowed_origins == ["https://c.test"]
     monkeypatch.setenv("KB_ALLOWED_ORIGINS", "")
     assert Settings().allowed_origins == []
+
+
+def test_dev_mode_refuses_a_database_with_real_users(engine, app, db, tmp_path):
+    make_account(db, "nv01")
+    dev = TestClient(
+        create_app(Settings(raw_store_dir=str(tmp_path), guard_config=None), engine=engine)
+    )
+    assert dev.get("/api/projects").status_code == 200
+    sign_in(app, "nv01")
+    refused = dev.get("/api/projects")
+    assert refused.status_code == 503 and "KB_AUTH_MODE=password" in refused.json()["detail"]
+
+
+def test_odd_input_is_a_client_error_not_a_crash(app, db):
+    client = TestClient(app, raise_server_exceptions=False)
+    assert attempt(client, "nv\x0001").status_code in {401, 422}
+    make_account(db, "nv01")
+    signed = sign_in(app, "nv01")
+    assert signed.get("/api/projects/99999999999999999999").status_code in {404, 422}

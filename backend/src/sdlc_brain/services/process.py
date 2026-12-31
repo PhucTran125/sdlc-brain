@@ -17,6 +17,7 @@ from ..pipeline import Inputs, Previous, RunResult, run_rounds
 from ..settings import Settings
 from .accounts import active_account
 from .git_access import HostFactory
+from .git_errors import explain
 from .ingest import load_segments
 from .persist import load_findings, load_items, persist_round
 from .providers import ProviderFactory, versions
@@ -78,7 +79,9 @@ def _kb_ids(
     if hosts is None or (project.git_server_id is None and account is None):
         return set()
     if account is None:
-        raise GitHostError("không rõ ai bấm chạy hoặc tài khoản đã khóa, hãy bấm chạy lại")
+        raise GitHostError(
+            "không rõ ai bấm chạy hoặc tài khoản đã khóa, hãy bấm chạy lại", plain=True
+        )
     host = hosts(session, project, account)
     return ids_from_paths(host.list_files("kb")) if host else set()
 
@@ -111,7 +114,7 @@ def _run(
     try:
         existing = _kb_ids(session, sub, hosts, account_id)
     except GitHostError as exc:
-        _fail(session, sub.id, f"không đọc được kho tri thức: {exc}")
+        _fail(session, sub.id, f"Không đọc được kho tri thức. {explain(exc, 'đọc kho')}")
         return
     inputs = Inputs(
         segments,

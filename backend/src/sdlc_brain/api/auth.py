@@ -9,7 +9,7 @@ from fastapi import Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from ..db.models import Account
-from ..services.accounts import SESSION_SECONDS, account_of, dev_account
+from ..services.accounts import SESSION_SECONDS, account_of, dev_account, has_real_users
 from ..settings import Settings
 from .database import SessionDep
 from .problems import Problem
@@ -31,6 +31,12 @@ def set_cookie(response: Response, token: str, settings: Settings) -> None:
 def find_account(request: Request, session: Session) -> Account | None:
     settings: Settings = request.app.state.settings
     if settings.auth_mode == "dev":
+        if has_real_users(session):
+            raise Problem(
+                503,
+                "Cơ sở dữ liệu này đã có người dùng thật nên không chạy ở chế độ dev."
+                " Đặt KB_AUTH_MODE=password rồi khởi động lại",
+            )
         return dev_account(session, settings.dev_user)
     return account_of(session, request.cookies.get(COOKIE))
 

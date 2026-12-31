@@ -60,6 +60,7 @@ EXPECTED = {
     ("POST", f"{SUB}/retry"): P.PROPOSE,
     ("POST", f"{SUB}/merge-request"): P.PROPOSE,
     ("POST", f"{SUB}/merge"): P.APPROVE,
+    ("POST", f"{SUB}/withdraw"): P.PROPOSE,
     ("POST", f"{SUB}/sync-review"): P.VIEW,
 }
 INSIDE = [key for key, needed in EXPECTED.items() if isinstance(needed, Permission)]

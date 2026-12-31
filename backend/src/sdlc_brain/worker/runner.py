@@ -17,8 +17,10 @@ from ..db import queue
 from ..db.models import Job, Project, Submission
 from ..githost import GitHostError
 from ..guard import GuardConfig, load_guard_config
+from ..services.access import Permission, permissions_of
 from ..services.accounts import active_account
 from ..services.git_access import HostFactory, default_hosts
+from ..services.git_errors import explain
 from ..services.mr import MergeRequestError, open_merge_request, opening_failed
 from ..services.process import abandon_submission, process_submission, repair_submission
 from ..services.providers import ProviderFactory
@@ -65,7 +67,9 @@ def heartbeat(
 def _abandon(session: Session, job: Job, reason: str) -> None:
     if job.kind == "mr":
         sub_id = int(job.payload["submission_id"])
-        opening_failed(session, sub_id, f"Chưa mở được MR ({reason}, job #{job.id})")
+        opening_failed(
+            session, sub_id, f"Chưa mở được MR, bấm lại để thử lần nữa ({reason}, job #{job.id})"
+        )
     if job.kind in SUBMISSION_JOBS:
         abandon_submission(
             session,
@@ -100,13 +104,19 @@ def handlers(
         sub = session.get(Submission, sub_id)
         project = session.get(Project, sub.project_id) if sub else None
         if account is None or project is None:
-            opening_failed(session, sub_id, "tài khoản của người bấm mở MR đã khóa")
+            opening_failed(session, sub_id, "Tài khoản của người bấm mở MR đã khóa")
+            return
+        allowed = permissions_of(session, account, project.id)
+        if settings.auth_mode != "dev" and Permission.PROPOSE not in allowed:
+            opening_failed(session, sub_id, "Người bấm mở MR không còn quyền đề xuất ở dự án này")
             return
         try:
             open_merge_request(session, sub_id, hosts(session, project, account), account)
         except (MergeRequestError, GitHostError) as exc:
+            log.warning("chưa mở được MR", exc_info=exc, extra={"submission_id": sub_id})
             session.rollback()
-            opening_failed(session, sub_id, f"Chưa mở được MR: {exc}")
+            reason = explain(exc, "mở MR") if isinstance(exc, GitHostError) else str(exc)
+            opening_failed(session, sub_id, f"Chưa mở được MR. {reason}")
 
     return {"process": process, "repair": repair, "mr": open_mr}
 

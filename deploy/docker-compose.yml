@@ -1,4 +1,13 @@
 name: sdlc-brain
+x-backend-env: &backend_env
+  KB_DATABASE_URL: postgresql+psycopg://sdlc:${POSTGRES_PASSWORD:-sdlc}@db:5432/sdlc
+  KB_DEMO_REPLAY: ${KB_DEMO_REPLAY-/app/samples/synthetic/replay.json}
+  KB_AUTH_MODE: ${KB_AUTH_MODE:-dev}
+  KB_BUDGET_USD_PER_SUBMISSION: ${KB_BUDGET_USD_PER_SUBMISSION:-5}
+  KB_SECRET_KEY: ${KB_SECRET_KEY:-}
+  KB_COOKIE_SECURE: ${KB_COOKIE_SECURE:-true}
+  KB_ALLOWED_ORIGINS: ${KB_ALLOWED_ORIGINS:-}
+  KB_OTLP_ENDPOINT: ${KB_OTLP_ENDPOINT:-}
 services:
   db:
     image: postgres:18
@@ -16,15 +25,10 @@ services:
   migrate:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     command: ["alembic", "upgrade", "head"]
-    environment: &backend_env
-      KB_DATABASE_URL: postgresql+psycopg://sdlc:${POSTGRES_PASSWORD:-sdlc}@db:5432/sdlc
-      KB_DEMO_REPLAY: ${KB_DEMO_REPLAY-/app/samples/synthetic/replay.json}
-      KB_AUTH_MODE: ${KB_AUTH_MODE:-dev}
-      KB_BUDGET_USD_PER_SUBMISSION: ${KB_BUDGET_USD_PER_SUBMISSION:-5}
-      KB_SECRET_KEY: ${KB_SECRET_KEY:-}
-      KB_COOKIE_SECURE: ${KB_COOKIE_SECURE:-true}
-      KB_ALLOWED_ORIGINS: ${KB_ALLOWED_ORIGINS:-}
-      KB_OTLP_ENDPOINT: ${KB_OTLP_ENDPOINT:-}
+    environment:
+      <<: *backend_env
+      KB_GIT_BASE_URL: ${KB_GIT_BASE_URL:-}
+      KB_GIT_BASE_BRANCH: ${KB_GIT_BASE_BRANCH:-}
     depends_on:
       db: { condition: service_healthy }
     restart: "no"

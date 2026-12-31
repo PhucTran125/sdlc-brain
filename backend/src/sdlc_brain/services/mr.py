@@ -5,7 +5,9 @@ Mọi lời gọi Git dùng token của người bấm, nên Git ghi đúng tên
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import secrets
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,18 +15,23 @@ from sqlalchemy.orm import Session
 from ..core.render import item_path, render_item
 from ..db import models as tables
 from ..db import queue
-from ..githost import GitHost, GitHostError
+from ..githost import GitHost, GitHostError, ids_from_paths
+from ..githost.base import CONFLICT
 from ..guard.findings import Finding
 from . import audit
 from .accounts import now
+from .git_errors import SIGN_IN_AGAIN, UNSTABLE, explain
 from .ingest import load_segments
 from .persist import load_findings, load_items
+from .renumber import renumber
 
 OPENABLE = {"PASS", "PASS_WITH_WARNINGS"}
 LABELS = ["gate-0", "kb-draft"]
 READY = {"passed", "warned"}
-ALREADY_EXISTS = {400, 409, 422}
-BRANCH_TRIES = 5
+REOPEN = (
+    "MR xung đột với nhánh gốc, thường do lô khác vừa vào kho trước. Bấm Rút đề xuất rồi mở lại,"
+    " ứng dụng sẽ cấp mã mới cho mục bị trùng"
+)
 
 
 class MergeRequestError(Exception):
@@ -60,7 +67,11 @@ def _files(session: Session, sub: tables.Submission) -> dict[str, str]:
 
 
 def description(
-    sub: tables.Submission, findings: list[Finding], sha: str, proposer: tables.Account | None
+    sub: tables.Submission,
+    findings: list[Finding],
+    sha: str,
+    proposer: tables.Account | None = None,
+    renamed: dict[str, str] | None = None,
 ) -> str:
     warnings = [f for f in findings if f.severity == "warning" or f.demoted]
     lines = [
@@ -73,6 +84,10 @@ def description(
         f"- Cảnh báo: {len(warnings)}",
         "",
     ]
+    if renamed:
+        lines.append("Đã cấp mã mới vì kho đã có mục khác dùng mã cũ:")
+        lines += [f"- {old} → {new}" for old, new in renamed.items()]
+        lines.append("")
     for f in warnings[:50]:
         mark = " (hạ cấp: không xác minh được trích dẫn)" if f.demoted else ""
         lines.append(f"- {f.criterion}{mark}: {f.message}")
@@ -84,6 +99,7 @@ def ready_status(sub: tables.Submission) -> str:
 
 
 def request_opening(session: Session, sub: tables.Submission, account: tables.Account) -> None:
+    session.get(tables.Project, sub.project_id, with_for_update=True, populate_existing=True)
     session.refresh(sub, with_for_update=True)
     if sub.status not in READY:
         raise MergeRequestError(f"bài nộp ở trạng thái {sub.status}, chưa mở MR được")
@@ -100,47 +116,41 @@ def opening_failed(session: Session, sub_id: int, message: str) -> None:
         sub.mr_error = message[:500]
 
 
-def _new_branch(host: GitHost, sub_id: int) -> str:
-    for attempt in range(1, BRANCH_TRIES + 1):
-        name = f"kb-draft/s{sub_id}" + (f"-{attempt}" if attempt > 1 else "")
-        try:
-            host.create_branch(name)
-        except GitHostError as exc:
-            if exc.status not in ALREADY_EXISTS or attempt == BRANCH_TRIES:
-                raise
-        else:
-            return name
-    raise GitHostError("không tạo được nhánh")
-
-
 def open_merge_request(
     session: Session,
     sub_id: int,
     host: GitHost | None,
     proposer: tables.Account | None = None,
 ) -> None:
-    sub = session.get(tables.Submission, sub_id, with_for_update=True)
+    sub = session.get(tables.Submission, sub_id, with_for_update=True, populate_existing=True)
     if sub is None or sub.status not in {*READY, "mr_opening"}:
         raise MergeRequestError("bài nộp chưa ở trạng thái được mở MR")
     if sub.verdict not in OPENABLE:
         raise MergeRequestError("chỉ mở MR khi verdict là PASS hoặc PASS_WITH_WARNINGS")
     if host is None:
         raise MergeRequestError("dự án chưa cấu hình kho Git")
-    findings = load_findings(session, sub.id, sub.round)
-    if any(f.severity == "blocker" and not f.demoted for f in findings):
+    if any(
+        f.severity == "blocker" and not f.demoted for f in load_findings(session, sub.id, sub.round)
+    ):
         raise MergeRequestError("còn phát hiện chặn")
-    files = _files(session, sub)
+    _files(session, sub)
     try:
-        branch = _new_branch(host, sub.id)
-        commit = host.commit_files(branch, files, f"kb: chuẩn hóa bài nộp #{sub.id} ({sub.title})")
+        base = host.snapshot()
+        segments, _ = load_segments(session, _raw_ids(session, sub.id))
+        renamed = renumber(session, sub, ids_from_paths(base.paths), {s.id: s for s in segments})
+        files = _files(session, sub)
+        branch = f"kb-draft/s{sub.id}-{secrets.token_hex(4)}"
+        message = f"kb: chuẩn hóa bài nộp #{sub.id} ({sub.title})"
+        commit = host.propose(branch, base.sha, files, message)
+        findings = load_findings(session, sub.id, sub.round)
         review = host.open_review(
             branch,
             f"[kb-draft] {sub.title}",
-            description(sub, findings, commit.sha, proposer),
+            description(sub, findings, commit.sha, proposer, renamed),
             LABELS,
         )
     except GitHostError as exc:
-        raise MergeRequestError(str(exc)) from exc
+        raise MergeRequestError(explain(exc, "mở MR")) from exc
     sub.branch, sub.mr_iid, sub.mr_url, sub.status = branch, review.number, review.url, "mr_opened"
     sub.mr_sha, sub.mr_error = commit.sha, None
     audit.record(
@@ -152,6 +162,7 @@ def open_merge_request(
         branch=branch,
         commit=commit.sha,
         base=commit.base_sha,
+        renamed=renamed,
     )
 
 
@@ -167,12 +178,14 @@ def _why_blocked(host: GitHost, number: int) -> str:
         reason = host.why_blocked(number)
     except GitHostError:
         reason = None
+    if reason == CONFLICT:
+        return REOPEN
     return reason or "Git chưa cho merge MR này, mở MR trên Git để xem lý do"
 
 
 def _refusal(host: GitHost, number: int, status: int | None) -> str:
     if status == 401 and not host.token_alive():
-        return "Token Git của bạn đã hết hạn hoặc bị thu hồi, nhập token mới ở trang Tài khoản"
+        return SIGN_IN_AGAIN
     if status in {405, 406, 422}:
         return _why_blocked(host, number)
     known = {
@@ -181,7 +194,7 @@ def _refusal(host: GitHost, number: int, status: int | None) -> str:
         404: "Không thấy MR hoặc kho bằng token của bạn",
         409: "Nội dung trên Git đã khác bản đã kiểm, nên ứng dụng không merge. Xem lại MR trên Git",
     }
-    return known.get(status or 0, "Git không trả lời ổn định, thử lại sau ít phút")
+    return known.get(status or 0, UNSTABLE)
 
 
 def merge(
@@ -209,15 +222,53 @@ def merge(
     return sub
 
 
-def sync_review(session: Session, sub_id: int, host: GitHost | None) -> str:
-    sub = session.get(tables.Submission, sub_id, with_for_update=True)
+def _back_to_ready(sub: tables.Submission, reason: str | None) -> None:
+    sub.status = ready_status(sub)
+    sub.mr_iid = sub.mr_url = sub.mr_sha = None
+    sub.mr_error = reason
+
+
+def _merged_elsewhere(session: Session, sub: tables.Submission, account: tables.Account) -> None:
+    sub.status, sub.mr_error, sub.merged_at = "merged", None, now()
+    audit.record(session, account, "mr.synced", "submission", sub.id, state="merged")
+
+
+def sync_review(
+    session: Session, sub_id: int, account: tables.Account, host: GitHost | None
+) -> str:
+    sub = session.get(tables.Submission, sub_id, with_for_update=True, populate_existing=True)
     if sub is None or sub.mr_iid is None or host is None:
-        raise MergeRequestError("bài nộp chưa có MR")
-    state = host.review_state(sub.mr_iid).state
+        raise MergeRequestError("Lô chưa có MR")
+    try:
+        state = host.review_state(sub.mr_iid).state
+    except GitHostError as exc:
+        raise MergeRequestError(explain(exc, "đọc MR")) from exc
     if state == "merged" and sub.status != "merged":
-        sub.status, sub.merged_at = "merged", now()
+        _merged_elsewhere(session, sub, account)
     if state == "closed" and sub.status == "mr_opened":
-        sub.status = ready_status(sub)
-        sub.mr_iid = sub.mr_url = sub.mr_sha = None
-        sub.mr_error = "MR đã bị đóng trên Git mà chưa merge, có thể đề xuất lại"
+        _back_to_ready(sub, "MR đã bị đóng trên Git mà chưa merge, có thể đề xuất lại")
+        audit.record(session, account, "mr.synced", "submission", sub.id, state="closed")
     return state
+
+
+def withdraw(
+    session: Session, sub_id: int, account: tables.Account, host: GitHost | None
+) -> tables.Submission:
+    sub = session.get_one(tables.Submission, sub_id, with_for_update=True, populate_existing=True)
+    if sub.status != "mr_opened" or sub.mr_iid is None:
+        raise MergeRequestError("Lô không có MR đang chờ duyệt")
+    state = _state(host, sub.mr_iid) if host else None
+    if state == "merged":
+        _merged_elsewhere(session, sub, account)
+        return sub
+    url, left_open = sub.mr_url, state != "closed"
+    if host and state == "open":
+        with contextlib.suppress(GitHostError):
+            host.close_review(sub.mr_iid)
+            left_open = False
+    warning = "Đã rút đề xuất, nhưng MR trên Git có thể vẫn mở. Hãy tự đóng: "
+    _back_to_ready(sub, f"{warning}{url}" if left_open else None)
+    audit.record(
+        session, account, "mr.withdraw", "submission", sub.id, url=url, left_open=left_open
+    )
+    return sub
