@@ -42,8 +42,13 @@ def any_account(request: Request, session: SessionDep) -> Account:
     return account
 
 
-def current_account(account: Annotated[Account, Depends(any_account)]) -> Account:
-    if account.temp_password_until is not None:
+def must_change_password(request: Request, account: Account) -> bool:
+    settings: Settings = request.app.state.settings
+    return settings.auth_mode == "password" and account.temp_password_until is not None
+
+
+def current_account(request: Request, account: Annotated[Account, Depends(any_account)]) -> Account:
+    if must_change_password(request, account):
         raise Problem(
             403, "Cần đặt mật khẩu mới trước khi dùng tiếp", code="password_change_required"
         )

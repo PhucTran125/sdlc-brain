@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from ..db.models import Account
 from ..services import accounts as svc
-from .auth import COOKIE, AnyAccountDep, set_cookie
+from .auth import COOKIE, AnyAccountDep, must_change_password, set_cookie
 from .deps import GuardDep, SessionDep, SettingsDep, has_ai
 from .problems import Problem
 from .ratelimit import client_of, spend
@@ -43,7 +43,7 @@ def _me(request: Request, account: Account) -> MeOut:
         code=account.code,
         name=account.name,
         is_admin=account.is_admin,
-        must_change_password=account.temp_password_until is not None,
+        must_change_password=must_change_password(request, account),
         auth_mode=request.app.state.settings.auth_mode,
         ai_mode="demo" if has_ai(request) else "none",
     )

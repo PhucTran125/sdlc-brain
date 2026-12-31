@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from .admin_cli import add_commands
 from .core.segment import Segment
 from .db.session import get_engine, session_scope
 from .evalset import evaluate, markdown, scorecard, scorecard_json, scorecard_markdown
@@ -148,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     qualify_cmd.add_argument("--llm-config", default="config/llm.yaml")
     qualify_cmd.add_argument("--guard-config", default=None)
     qualify_cmd.set_defaults(handler=run_qualify)
+    add_commands(sub)
     args = parser.parse_args(argv)
     return int(args.handler(args))
 

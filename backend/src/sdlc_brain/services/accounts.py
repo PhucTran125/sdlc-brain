@@ -179,3 +179,53 @@ def dev_account(session: Session, code: str) -> Account:
         .on_conflict_do_nothing(index_elements=[Account.code_key])
     )
     return session.execute(select(Account).where(Account.code_key == code_key(code))).scalar_one()
+
+
+def reset_password(session: Session, account: Account) -> str:
+    plain = give_temporary_password(account)
+    end_sessions(session, account.id)
+    return plain
+
+
+def _keep_one_admin(session: Session, account: Account) -> None:
+    working = session.scalars(
+        select(Account.id)
+        .where(Account.is_admin, Account.is_active)
+        .order_by(Account.id)
+        .with_for_update()
+    ).all()
+    if set(working) <= {account.id}:
+        raise AccountError("Phải còn ít nhất một quản trị hệ thống đang hoạt động")
+
+
+def update_account(
+    session: Session,
+    account: Account,
+    *,
+    name: str | None = None,
+    is_admin: bool | None = None,
+    is_active: bool | None = None,
+) -> None:
+    if is_admin is False or is_active is False:
+        _keep_one_admin(session, account)
+    if name is not None:
+        account.name = clean_name(name)
+    if is_admin is not None:
+        account.is_admin = is_admin
+    if is_active is not None:
+        account.is_active = is_active
+    if is_active is False:
+        end_sessions(session, account.id)
+    session.flush()
+
+
+def rescue_admin(session: Session, code: str, name: str | None) -> tuple[Account, str]:
+    account = by_code(session, clean_code(code))
+    if account is None:
+        if name is None:
+            raise AccountError("Tài khoản mới cần có tên, thêm --name")
+        return create_account(session, code=code, name=name, is_admin=True)
+    account.is_admin = account.is_active = True
+    if name is not None:
+        account.name = clean_name(name)
+    return account, reset_password(session, account)
