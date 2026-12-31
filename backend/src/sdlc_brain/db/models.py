@@ -7,6 +7,7 @@ from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -64,18 +65,43 @@ class AuthSession(Base):
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
 
 
+class GitServer(Base):
+    __tablename__ = "git_server"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(100))
+    base_url: Mapped[str] = mapped_column(String(300), unique=True)
+
+
+class GitToken(Base):
+    __tablename__ = "git_token"
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("git_server.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_sealed: Mapped[str] = mapped_column(Text)
+    hint: Mapped[str] = mapped_column(String(20))
+    username: Mapped[str] = mapped_column(String(200))
+    expires_at: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    updated_at: Mapped[dt.datetime] = now_column()
+
+
 class Project(Base):
     __tablename__ = "project"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
-    git_host: Mapped[str] = mapped_column(String(20), default="none")
+    git_server_id: Mapped[int | None] = mapped_column(ForeignKey("git_server.id"), nullable=True)
     git_project: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    git_base_branch: Mapped[str] = mapped_column(String(200), default="main")
     kb_path: Mapped[str] = mapped_column(String(200), default="kb")
     template_version: Mapped[str] = mapped_column(String(40), default="t1")
     checklist_version: Mapped[str] = mapped_column(String(40), default="gate0-v1")
     local_only: Mapped[bool] = mapped_column(Boolean, default=False)
     next_segment: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[dt.datetime] = now_column()
+    git_server: Mapped[GitServer | None] = relationship(lazy="selectin")
 
 
 class ProjectMember(Base):

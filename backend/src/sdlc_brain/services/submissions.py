@@ -40,7 +40,7 @@ def create_submission(
     session.flush()
     for raw_id in sorted(set(raw_ids)):
         session.add(db.SubmissionRaw(submission_id=sub.id, raw_id=raw_id))
-    queue.enqueue(session, "process", {"submission_id": sub.id})
+    queue.enqueue(session, "process", {"submission_id": sub.id, "account_id": user.id})
     audit.record(
         session, user, "submission.create", "submission", sub.id, raws=sorted(set(raw_ids))
     )
@@ -98,7 +98,7 @@ def submit_answers(
         rows[kb_id].answer_raw_id = raw.id
         rows[kb_id].answer_text = text
     sub.status = "queued"
-    queue.enqueue(session, "repair", {"submission_id": sub.id})
+    queue.enqueue(session, "repair", {"submission_id": sub.id, "account_id": user.id})
     audit.record(session, user, "submission.answer", "submission", sub.id, questions=sorted(clean))
     return sub
 
@@ -110,6 +110,6 @@ def retry_submission(session: Session, submission_id: int, user: db.Account) -> 
     sub.status = "queued"
     sub.error = None
     kind = "repair" if sub.round > 0 else "process"
-    queue.enqueue(session, kind, {"submission_id": sub.id})
+    queue.enqueue(session, kind, {"submission_id": sub.id, "account_id": user.id})
     audit.record(session, user, "submission.retry", "submission", sub.id)
     return sub

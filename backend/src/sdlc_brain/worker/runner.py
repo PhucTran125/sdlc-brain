@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from ..db import queue
 from ..db.models import Job, Project, Submission
 from ..guard import GuardConfig, load_guard_config
-from ..services.mr import HostFactory, default_hosts, open_merge_request
+from ..services.accounts import active_account
+from ..services.git_access import HostFactory, default_hosts
+from ..services.mr import open_merge_request
 from ..services.process import abandon_submission, process_submission, repair_submission
 from ..services.providers import ProviderFactory
 from ..settings import Settings
@@ -81,19 +83,19 @@ def handlers(
     settings: Settings, factory: ProviderFactory, cfg: GuardConfig, hosts: HostFactory
 ) -> dict[str, Handler]:
     def process(session: Session, job: Job) -> None:
-        process_submission(
-            session, int(job.payload["submission_id"]), settings, factory, cfg, hosts
-        )
+        sub_id, account_id = int(job.payload["submission_id"]), job.payload.get("account_id")
+        process_submission(session, sub_id, settings, factory, cfg, hosts, account_id)
 
     def repair(session: Session, job: Job) -> None:
-        repair_submission(session, int(job.payload["submission_id"]), settings, factory, cfg, hosts)
+        sub_id, account_id = int(job.payload["submission_id"]), job.payload.get("account_id")
+        repair_submission(session, sub_id, settings, factory, cfg, hosts, account_id)
 
     def open_mr(session: Session, job: Job) -> None:
         sub = session.get(Submission, int(job.payload["submission_id"]))
+        account = active_account(session, job.payload.get("account_id"))
         project = session.get(Project, sub.project_id) if sub else None
-        open_merge_request(
-            session, int(job.payload["submission_id"]), hosts(project) if project else None
-        )
+        host = hosts(session, project, account) if project and account else None
+        open_merge_request(session, int(job.payload["submission_id"]), host)
 
     return {"process": process, "repair": repair, "mr": open_mr}
 

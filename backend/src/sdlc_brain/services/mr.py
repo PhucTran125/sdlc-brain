@@ -3,34 +3,24 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.render import item_path, render_item
 from ..db import models as tables
-from ..githost import GitHost, GitHostError, host_for
+from ..githost import GitHost, GitHostError
 from ..guard.findings import Finding
-from ..settings import Settings
 from . import audit
 from .ingest import load_segments
 from .persist import load_findings, load_items
 
-HostFactory = Callable[[tables.Project], GitHost | None]
 OPENABLE = {"PASS", "PASS_WITH_WARNINGS"}
 LABELS = ["gate-0", "kb-draft"]
 
 
 class MergeRequestError(Exception):
     pass
-
-
-def default_hosts(settings: Settings) -> HostFactory:
-    def make(project: tables.Project) -> GitHost | None:
-        return host_for(project.git_host, project.git_project, settings)
-
-    return make
 
 
 def _raw_ids(session: Session, sub_id: int) -> list[int]:

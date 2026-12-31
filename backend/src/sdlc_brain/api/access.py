@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..db.models import Account, Project, Submission
 from ..services.access import Permission, permissions_of
+from ..services.git_access import missing_token
 from .deps import SessionDep, UserDep
 from .problems import Problem
 
@@ -25,6 +26,16 @@ def permissions_for(
     if request.app.state.settings.auth_mode == "dev":
         return frozenset(Permission)
     return permissions_of(session, account, project_id)
+
+
+def require_git_token(session: Session, project: Project, account: Account) -> None:
+    server = missing_token(session, project, account)
+    if server is not None:
+        raise Problem(
+            409,
+            f"Cần token của bạn trên {server.name}. Nhập ở trang Tài khoản của tôi rồi thử lại",
+            code="git_token_required",
+        )
 
 
 def _require(held: frozenset[Permission], needed: Permission, missing: str) -> None:

@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from sdlc_brain.db import models as tables
-from sdlc_brain.githost import GitHostError, GitHubHost, GitLabHost, check_paths, host_for
+from sdlc_brain.githost import GitHostError, GitHubHost, GitLabHost, check_paths
 from sdlc_brain.guard import GuardConfig
 from sdlc_brain.services.mr import MergeRequestError, open_merge_request, sync_review
 from sdlc_brain.services.process import process_submission
@@ -98,18 +98,14 @@ def test_http_error_does_not_leak_token():
     assert "SECRET-TOKEN" not in str(exc.value)
 
 
-def test_host_for_needs_credential_env(monkeypatch):
-    monkeypatch.delenv("KB_GIT_TOKEN", raising=False)
-    settings = Settings()
-    assert host_for("none", None, settings) is None
-    with pytest.raises(GitHostError):
-        host_for("gitlab", "grp/kb", settings)
-    monkeypatch.setenv("KB_GIT_TOKEN", "t")
-    assert host_for("github", "o/kb", settings) is not None
+def test_labels_are_optional_on_github():
+    transport, _ = recorder({("POST", "/pulls"): {"number": 3, "html_url": "https://gh.test/3"}})
+    host = GitHubHost("o/kb", "tok", "main", "https://api.test", transport)
+    assert host.open_review("b", "t", "d", ["gate-0"]).number == 3
 
 
 def run_to_pass(db, sub, hosts=None):
-    process_submission(db, sub.id, Settings(guard_config=None), scripted(), GuardConfig(), hosts)
+    process_submission(db, sub.id, Settings(guard_config=None), scripted(), GuardConfig(), hosts, 1)
     db.commit()
 
 
@@ -162,7 +158,7 @@ def test_sync_marks_merged(db, setup):  # noqa: F811
 def test_existing_kb_ids_avoid_collisions(db, setup):  # noqa: F811
     _, _, sub = setup
     host = FakeHost(existing=["kb/rules/RULE-0001.md", "kb/rules/RULE-0002.md"])
-    run_to_pass(db, sub, hosts=lambda project: host)
+    run_to_pass(db, sub, hosts=lambda *_: host)
     ids = {d.kb_id for d in db.execute(select(tables.DraftItem)).scalars()}
     assert (
         "RULE-0001" not in ids

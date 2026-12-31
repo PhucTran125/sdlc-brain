@@ -3,8 +3,10 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from sdlc_brain.api.app import create_app
+from sdlc_brain.db.models import Account, GitServer, GitToken
 from sdlc_brain.settings import Settings
 from sdlc_brain.worker import run_once
 
@@ -123,40 +125,45 @@ def test_health_and_openapi(env):
     assert "/api/projects/{project_id}/raws" in spec["paths"]
 
 
-def test_merge_request_flow_through_api(env):
+def with_repo(client, db, pid):
+    server = GitServer(kind="gitlab", name="GL", base_url="https://gl.test")
+    db.add(server)
+    db.flush()
+    me = db.scalar(select(Account))
+    db.add(
+        GitToken(account_id=me.id, server_id=server.id, token_sealed="x", hint="", username="an")
+    )
+    db.commit()
+    body = {"git_server_id": server.id, "git_project": "g/kb"}
+    return client.put(f"/api/projects/{pid}/git", json=body)
+
+
+def test_merge_request_flow_through_api(env, db):
     client, settings, factory, engine = env
     host = FakeHost()
-    client.app.state.hosts = lambda project: host
+    client.app.state.hosts = lambda *_: host
     pid = make_project(client)
     rid = upload(client, pid).json()[0]["id"]
     sub = submit(client, pid, [rid]).json()
     run_once(engine, settings, factory)
     assert client.post(f"/api/submissions/{sub['id']}/merge-request").status_code == 409
-    git = client.put(f"/api/projects/{pid}/git", json={"git_host": "gitlab", "git_project": "g/kb"})
-    assert git.status_code == 200
+    assert with_repo(client, db, pid).status_code == 200
     assert client.post(f"/api/submissions/{sub['id']}/merge-request").status_code == 202
-    run_once(engine, settings, factory, hosts=lambda project: host)
+    run_once(engine, settings, factory, hosts=lambda *_: host)
     opened = client.get(f"/api/submissions/{sub['id']}").json()
     assert opened["status"] == "mr_opened" and opened["mr_url"]
     host.state = "merged"
     assert client.post(f"/api/submissions/{sub['id']}/sync-review").json()["status"] == "merged"
 
 
-def test_git_config_requires_project_name(env):
-    client, *_ = env
-    pid = make_project(client)
-    resp = client.put(f"/api/projects/{pid}/git", json={"git_host": "github"})
-    assert resp.status_code == 422
-
-
-def test_project_detail_returns_name_and_saved_git_config(env):
+def test_project_detail_returns_name_and_saved_git_config(env, db):
     client, *_ = env
     pid = make_project(client)
     fresh = client.get(f"/api/projects/{pid}").json()
-    assert (fresh["name"], fresh["git_host"], fresh["git_project"]) == ("demo", "none", None)
-    client.put(f"/api/projects/{pid}/git", json={"git_host": "github", "git_project": "g/kb"})
+    assert (fresh["name"], fresh["git_server_id"], fresh["git_project"]) == ("demo", None, None)
+    assert with_repo(client, db, pid).status_code == 200
     saved = client.get(f"/api/projects/{pid}").json()
-    assert (saved["git_host"], saved["git_project"]) == ("github", "g/kb")
+    assert (saved["git_server_name"], saved["git_project"]) == ("GL", "g/kb")
     assert client.get("/api/projects/999999").status_code == 404
 
 

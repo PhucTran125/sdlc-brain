@@ -1,4 +1,4 @@
-"""Mã hóa khóa API lưu trong DB: Fernet với khóa dẫn xuất (HKDF) từ KB_SECRET_KEY."""
+"""Mã hóa token Git lưu trong DB: Fernet với khóa dẫn xuất (HKDF) từ KB_SECRET_KEY."""
 
 from __future__ import annotations
 
@@ -8,21 +8,17 @@ from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from .llm.errors import ConfigError
-
 MIN_SECRET = 32
 
 
-class VaultError(ConfigError):
+class VaultError(Exception):
     pass
 
 
 def _fernet(secret: str | None) -> Fernet:
     if not secret or len(secret) < MIN_SECRET:
-        raise VaultError(f"cần đặt KB_SECRET_KEY dài ít nhất {MIN_SECRET} ký tự để lưu khóa API")
-    raw = HKDF(hashes.SHA256(), 32, salt=None, info=b"sdlc-brain/llm-api-key").derive(
-        secret.encode()
-    )
+        raise VaultError(f"cần đặt KB_SECRET_KEY dài ít nhất {MIN_SECRET} ký tự để lưu token Git")
+    raw = HKDF(hashes.SHA256(), 32, salt=None, info=b"sdlc-brain/git-token").derive(secret.encode())
     return Fernet(base64.urlsafe_b64encode(raw))
 
 
@@ -34,7 +30,9 @@ def unseal(token: str, secret: str | None) -> str:
     try:
         return _fernet(secret).decrypt(token.encode()).decode()
     except InvalidToken as exc:
-        raise VaultError("không giải mã được khóa API: KB_SECRET_KEY đã đổi?") from exc
+        raise VaultError(
+            "không giải mã được token Git, hãy nhập lại token (KB_SECRET_KEY đã đổi?)"
+        ) from exc
 
 
 def hint(plain: str) -> str:

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 import httpx
 
-from .base import Commit, Review, ReviewState, check_paths
+from .base import Commit, GitHostError, Review, ReviewState, check_paths
 from .http import Api
 
 
@@ -78,9 +79,10 @@ class GitHubHost:
             json={"title": title, "head": branch, "base": self.base_branch, "body": description},
         )
         if labels:
-            self.api.call(
-                "POST", f"{self.root}/issues/{data['number']}/labels", json={"labels": labels}
-            )
+            with contextlib.suppress(GitHostError):
+                self.api.call(
+                    "POST", f"{self.root}/issues/{data['number']}/labels", json={"labels": labels}
+                )
         return Review(number=int(data["number"]), url=str(data["html_url"]))
 
     def review_state(self, number: int) -> Review:

@@ -15,8 +15,9 @@ from ..guard.llm_layer import GUARD_PROMPT_VERSION
 from ..llm import BudgetExceeded, LLMError, LLMProvider, Meter
 from ..pipeline import Inputs, Previous, RunResult, run_rounds
 from ..settings import Settings
+from .accounts import active_account
+from .git_access import HostFactory
 from .ingest import load_segments
-from .mr import HostFactory
 from .persist import load_findings, load_items, persist_round
 from .providers import ProviderFactory, versions
 
@@ -69,9 +70,16 @@ def _fail(session: Session, sub_id: int, message: str) -> None:
         sub.error = message[:500]
 
 
-def _kb_ids(session: Session, sub: db.Submission, hosts: HostFactory | None) -> set[str]:
-    project = session.get(db.Project, sub.project_id)
-    host = hosts(project) if hosts and project else None
+def _kb_ids(
+    session: Session, sub: db.Submission, hosts: HostFactory | None, account_id: int | None
+) -> set[str]:
+    project = session.get_one(db.Project, sub.project_id)
+    account = active_account(session, account_id)
+    if hosts is None or (project.git_server_id is None and account is None):
+        return set()
+    if account is None:
+        raise GitHostError("không rõ ai bấm chạy hoặc tài khoản đã khóa, hãy bấm chạy lại")
+    host = hosts(session, project, account)
     return ids_from_paths(host.list_files("kb")) if host else set()
 
 
@@ -90,6 +98,7 @@ def _run(
     cfg: GuardConfig,
     previous: Previous | None,
     hosts: HostFactory | None,
+    account_id: int | None,
 ) -> None:
     raw_ids = _raw_ids(session, sub.id)
     segments, ranks = load_segments(session, raw_ids)
@@ -100,7 +109,7 @@ def _run(
         _fail(session, sub.id, f"cấu hình AI chưa dùng được: {exc}")
         return
     try:
-        existing = _kb_ids(session, sub, hosts)
+        existing = _kb_ids(session, sub, hosts, account_id)
     except GitHostError as exc:
         _fail(session, sub.id, f"không đọc được kho tri thức: {exc}")
         return
@@ -152,11 +161,12 @@ def process_submission(
     factory: ProviderFactory,
     cfg: GuardConfig,
     hosts: HostFactory | None = None,
+    account_id: int | None = None,
 ) -> None:
     sub = session.get(db.Submission, sub_id)
     if sub is None or sub.status not in UNFINISHED:
         return
-    _run(session, sub, settings, factory, cfg, None, hosts)
+    _run(session, sub, settings, factory, cfg, None, hosts, account_id)
 
 
 def repair_submission(
@@ -166,6 +176,7 @@ def repair_submission(
     factory: ProviderFactory,
     cfg: GuardConfig,
     hosts: HostFactory | None = None,
+    account_id: int | None = None,
 ) -> None:
     sub = session.get(db.Submission, sub_id)
     if sub is None or sub.status not in {"queued", "processing"} or sub.round == 0:
@@ -175,4 +186,4 @@ def repair_submission(
         findings=load_findings(session, sub.id, sub.round),
         round_no=sub.round,
     )
-    _run(session, sub, settings, factory, cfg, previous, hosts)
+    _run(session, sub, settings, factory, cfg, previous, hosts, account_id)

@@ -27,11 +27,6 @@ class Settings(BaseSettings):
     guard_needs_qualification: bool = True
     demo_replay: str | None = None
     allowed_origins: Annotated[list[str], NoDecode] = []
-    git_host: Literal["gitlab", "github", "none"] = "none"
-    git_base_url: str | None = None
-    git_credential_env: str = "KB_GIT_TOKEN"
-    git_project: str | None = None
-    git_base_branch: str = "main"
     log_level: str = "INFO"
     otlp_endpoint: str | None = None
     worker_poll_seconds: float = 1.0

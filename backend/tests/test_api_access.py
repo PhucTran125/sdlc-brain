@@ -32,6 +32,12 @@ EXPECTED = {
     ("GET", "/api/projects"): SIGNED_IN,
     ("POST", "/api/projects"): ADMIN,
     ("GET", "/api/roles"): SIGNED_IN,
+    ("GET", "/api/git-servers"): SIGNED_IN,
+    ("POST", "/api/git-servers"): ADMIN,
+    ("DELETE", "/api/git-servers/{server_id}"): ADMIN,
+    ("GET", "/api/me/git-tokens"): SIGNED_IN,
+    ("PUT", "/api/me/git-tokens/{server_id}"): SIGNED_IN,
+    ("DELETE", "/api/me/git-tokens/{server_id}"): SIGNED_IN,
     ("GET", PROJECT): P.VIEW,
     ("PUT", PROJECT): P.CONFIGURE,
     ("GET", f"{PROJECT}/members"): P.MEMBERS_VIEW,
@@ -56,7 +62,12 @@ EXPECTED = {
     ("POST", f"{SUB}/sync-review"): P.VIEW,
 }
 INSIDE = [key for key, needed in EXPECTED.items() if isinstance(needed, Permission)]
-NOTHING = {"project_id": 999_999, "submission_id": 999_999, "account_id": 999_999}
+NOTHING = {
+    "project_id": 999_999,
+    "submission_id": 999_999,
+    "account_id": 999_999,
+    "server_id": 999_999,
+}
 
 
 def _calls(dependant):
@@ -114,7 +125,12 @@ def world(engine, db, tmp_path):
     other = make_account(db, "nv02")
     db.add(ProjectMember(project_id=project.id, account_id=other.id, role=Role.VIEWER))
     db.commit()
-    ids = {"project_id": project.id, "submission_id": sub.id, "account_id": other.id}
+    ids = {
+        "project_id": project.id,
+        "submission_id": sub.id,
+        "account_id": other.id,
+        "server_id": 1,
+    }
     return SimpleNamespace(app=app, ids=ids, outsider=sign_in(app, "nv01"), db=db)
 
 

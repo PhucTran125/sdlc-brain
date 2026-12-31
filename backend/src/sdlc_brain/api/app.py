@@ -7,13 +7,14 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 
+import httpx
 from fastapi import FastAPI, Request, Response
 from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
 from ..db.session import get_engine
 from ..logging_setup import configure_logging
-from ..services.mr import HostFactory, default_hosts
+from ..services.git_access import HostFactory, default_hosts
 from ..services.providers import ProviderFactory, server_factory
 from ..settings import Settings, get_settings
 from ..store import LocalRawStore, RawStore
@@ -23,6 +24,7 @@ from . import (
     problems,
     routes_accounts,
     routes_auth,
+    routes_git,
     routes_members,
     routes_projects,
     routes_submissions,
@@ -41,6 +43,7 @@ def create_app(
     hosts: HostFactory | None = None,
     sse_interval: float = 1.0,
     limiter: Limiter | None = None,
+    git_transport: httpx.BaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     if issues := settings.problems():
@@ -55,7 +58,8 @@ def create_app(
     app.state.providers = providers or server_factory(settings)
     app.state.limiter = limiter if limiter is not None else Limiter()
     app.state.sse_interval = sse_interval
-    app.state.hosts = hosts or default_hosts(settings)
+    app.state.git_transport = git_transport
+    app.state.hosts = hosts or default_hosts(settings, git_transport)
     problems.install(app)
 
     @app.middleware("http")
@@ -87,4 +91,5 @@ def create_app(
     app.include_router(routes_auth.router)
     app.include_router(routes_accounts.router)
     app.include_router(routes_submissions.router)
+    app.include_router(routes_git.router)
     return app

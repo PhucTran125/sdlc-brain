@@ -10,7 +10,9 @@ ReviewState = Literal["open", "merged", "closed"]
 
 
 class GitHostError(Exception):
-    pass
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass(frozen=True)

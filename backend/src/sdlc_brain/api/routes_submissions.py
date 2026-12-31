@@ -18,9 +18,10 @@ from ..db import queue
 from ..githost import GitHostError
 from ..services import audit
 from ..services.access import Permission
-from ..services.mr import HostFactory, MergeRequestError, sync_review
+from ..services.git_access import HostFactory
+from ..services.mr import MergeRequestError, sync_review
 from ..services.submissions import SubmissionError, retry_submission, submit_answers
-from .access import in_submission, permissions_for
+from .access import in_submission, permissions_for, require_git_token
 from .auth import find_account, must_change_password
 from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, require_ai
 from .problems import Problem
@@ -48,6 +49,10 @@ CanAnswer = Annotated[tables.Submission, Depends(in_submission(Permission.ANSWER
 @router.get("/{submission_id}", response_model=SubmissionOut)
 def get_submission(sub: CanView) -> tables.Submission:
     return sub
+
+
+def _project_of(session: Session, sub: tables.Submission) -> tables.Project:
+    return session.get_one(tables.Project, sub.project_id)
 
 
 def _raws_with_segments(session: Session, sub_id: int) -> list[RawWithSegments]:
@@ -142,6 +147,7 @@ def answer(
     user: UserDep,
 ) -> tables.Submission:
     require_ai(request)
+    require_git_token(session, _project_of(session, sub), user)
     try:
         return submit_answers(
             session,
@@ -160,6 +166,7 @@ def retry(
     sub: CanPropose, request: Request, session: SessionDep, user: UserDep
 ) -> tables.Submission:
     require_ai(request)
+    require_git_token(session, _project_of(session, sub), user)
     try:
         return retry_submission(session, sub.id, user)
     except SubmissionError as exc:
@@ -168,22 +175,24 @@ def retry(
 
 @router.post("/{submission_id}/merge-request", status_code=202, response_model=SubmissionOut)
 def request_merge_request(sub: CanPropose, session: SessionDep, user: UserDep) -> tables.Submission:
-    project = session.get(tables.Project, sub.project_id)
+    project = _project_of(session, sub)
     if sub.status not in {"passed", "warned"}:
         raise Problem(409, f"bài nộp ở trạng thái {sub.status}, chưa mở MR được")
-    if project is None or project.git_host == "none":
-        raise Problem(409, "dự án chưa cấu hình Git host")
-    queue.enqueue(session, "mr", {"submission_id": sub.id})
+    if project.git_server_id is None:
+        raise Problem(409, "Dự án chưa cấu hình kho Git")
+    require_git_token(session, project, user)
+    queue.enqueue(session, "mr", {"submission_id": sub.id, "account_id": user.id})
     audit.record(session, user, "mr.request", "submission", sub.id)
     return sub
 
 
 @router.post("/{submission_id}/sync-review", response_model=SubmissionOut)
-def sync(sub: CanView, request: Request, session: SessionDep) -> tables.Submission:
-    project = session.get(tables.Project, sub.project_id)
+def sync(sub: CanView, request: Request, session: SessionDep, user: UserDep) -> tables.Submission:
+    project = _project_of(session, sub)
+    require_git_token(session, project, user)
     hosts: HostFactory = request.app.state.hosts
     try:
-        sync_review(session, sub.id, hosts(project) if project else None)
+        sync_review(session, sub.id, hosts(session, project, user))
     except (MergeRequestError, GitHostError) as exc:
         raise Problem(409, str(exc)) from exc
     return sub

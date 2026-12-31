@@ -9,7 +9,8 @@ import sys
 from typing import Any
 
 SECRET = re.compile(
-    r"(sk-[A-Za-z0-9_\-]{8,}|Bearer\s+[A-Za-z0-9._\-]{8,}|glpat-[A-Za-z0-9_\-]{8,})"
+    r"(sk-[A-Za-z0-9_\-]{8,}|Bearer\s+[A-Za-z0-9._\-]{8,}|glpat-[A-Za-z0-9_\-]{8,}"
+    r"|github_pat_[A-Za-z0-9_]{8,}|gh[pousr]_[A-Za-z0-9]{8,})"
 )
 BLOCKED_KEYS = {"text", "quote", "content", "body", "document", "api_key", "token", "authorization"}
 RESERVED = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {"message", "asctime"}

@@ -22,6 +22,10 @@ class Api:
         )
 
     def call(self, method: str, path: str, **kwargs: Any) -> Any:
+        resp = self.request(method, path, **kwargs)
+        return resp.json() if resp.content else None
+
+    def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         for attempt in range(ATTEMPTS):
             try:
                 resp = self.client.request(method, path, **kwargs)
@@ -32,12 +36,12 @@ class Api:
                     ) from exc
             else:
                 if resp.status_code not in RETRY_STATUS or attempt == ATTEMPTS - 1:
-                    return self._parse(resp, method, path)
+                    return self._checked(resp, method, path)
             time.sleep(0.2 * 2**attempt)
         raise GitHostError("hết lượt thử")
 
     @staticmethod
-    def _parse(resp: httpx.Response, method: str, path: str) -> Any:
-        if resp.status_code >= 400:
-            raise GitHostError(f"{method} {path} trả {resp.status_code}")
-        return resp.json() if resp.content else None
+    def _checked(resp: httpx.Response, method: str, path: str) -> httpx.Response:
+        if resp.status_code >= 300:
+            raise GitHostError(f"{method} {path} trả {resp.status_code}", resp.status_code)
+        return resp

@@ -12,14 +12,14 @@ from sqlalchemy.orm import Session
 from ..db import models as tables
 from ..ingest import UploadRejected
 from ..llm import LLMError, LLMProvider, Meter
-from ..services import audit
+from ..services import audit, git_access
 from ..services.access import Permission, roles_in
 from ..services.ingest import ingest_raw
 from ..services.providers import ProviderFactory
 from ..services.submissions import SubmissionError, create_submission
 from ..settings import Settings
 from ..store import RawStore
-from .access import in_project, permissions_for
+from .access import in_project, permissions_for, require_git_token
 from .deps import (
     AdminDep,
     GuardDep,
@@ -33,7 +33,6 @@ from .problems import Problem
 from .ratelimit import WriteLimit
 from .schemas import (
     GitIn,
-    ProjectGitOut,
     ProjectIn,
     ProjectNameIn,
     ProjectOut,
@@ -63,8 +62,10 @@ def _project_out(
         id=project.id,
         name=project.name,
         local_only=project.local_only,
-        git_host=project.git_host,
+        git_server_id=project.git_server_id,
+        git_server_name=project.git_server.name if project.git_server else None,
         git_project=project.git_project,
+        git_base_branch=project.git_base_branch,
         created_at=project.created_at,
         permissions=sorted(held),
         roles=roles_in(session, user, project.id),
@@ -93,16 +94,30 @@ def rename_project(
     return _project_out(request, session, user, project)
 
 
-@router.put("/projects/{project_id}/git", response_model=ProjectGitOut)
+@router.put("/projects/{project_id}/git", response_model=ProjectOut)
 def set_git(
-    body: GitIn, project: CanConfigure, session: SessionDep, user: UserDep
-) -> tables.Project:
-    if body.git_host != "none" and not body.git_project:
-        raise Problem(422, "cần git_project khi bật Git host")
-    project.git_host = body.git_host
-    project.git_project = body.git_project
-    audit.record(session, user, "project.git", "project", project.id, git_host=body.git_host)
-    return project
+    body: GitIn, request: Request, project: CanConfigure, session: SessionDep, user: UserDep
+) -> ProjectOut:
+    try:
+        git_access.set_project_repo(
+            session, project, body.git_server_id, body.git_project, body.git_base_branch
+        )
+    except git_access.GitConflict as exc:
+        raise Problem(409, str(exc)) from exc
+    except git_access.GitSetupError as exc:
+        raise Problem(422, str(exc)) from exc
+    session.refresh(project)
+    audit.record(
+        session,
+        user,
+        "project.git",
+        "project",
+        project.id,
+        server_id=project.git_server_id,
+        repo=project.git_project,
+        branch=project.git_base_branch,
+    )
+    return _project_out(request, session, user, project)
 
 
 @router.get("/projects", response_model=list[ProjectOut])
@@ -204,6 +219,7 @@ def new_submission(
     project: CanPropose, body: SubmissionIn, request: Request, session: SessionDep, user: UserDep
 ) -> tables.Submission:
     require_ai(request)
+    require_git_token(session, project, user)
     try:
         return create_submission(
             session, project_id=project.id, raw_ids=body.raw_ids, title=body.title, user=user

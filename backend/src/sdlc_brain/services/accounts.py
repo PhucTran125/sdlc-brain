@@ -12,7 +12,7 @@ from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from ..db.models import Account, AuditEvent, AuthSession, RawItem, Submission
+from ..db.models import Account, AuditEvent, AuthSession, GitToken, RawItem, Submission
 from ..passwords import hash_password, temporary_password, verify_password, weakness
 from . import audit
 
@@ -75,6 +75,11 @@ def by_code(session: Session, code: str) -> Account | None:
     return session.execute(
         select(Account).where(Account.code_key == code_key(code))
     ).scalar_one_or_none()
+
+
+def active_account(session: Session, account_id: int | None) -> Account | None:
+    account = session.get(Account, account_id) if account_id is not None else None
+    return account if account and account.is_active else None
 
 
 def give_temporary_password(account: Account) -> str:
@@ -234,6 +239,7 @@ def update_account(
         account.is_active = is_active
     if is_active is False:
         end_sessions(session, account.id)
+        session.execute(delete(GitToken).where(GitToken.account_id == account.id))
     session.flush()
 
 
