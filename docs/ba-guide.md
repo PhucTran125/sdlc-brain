@@ -26,6 +26,9 @@ Bảng đầy đủ nằm trong ứng dụng: dự án, **Thành viên và quy�
 5. **Câu hỏi.** Chỗ nguồn mơ hồ hoặc mâu thuẫn được tạo thành câu hỏi. Trả lời xong bấm gửi: hệ thống chỉ sinh lại các mục bị ảnh hưởng. Câu trả lời được lưu như một nguồn hạng 1, nên chỉ BA, Tech lead và Dev leader trả lời được.
 6. **Đề xuất.** Khi kết quả là "Đạt" hoặc "Đạt, có cảnh báo", bấm "Mở MR đề xuất". Lô chuyển sang "Chờ duyệt".
 7. **Duyệt.** BA, Tech lead hoặc Dev leader xem phần đối chiếu rồi bấm "Duyệt và merge". Được tự duyệt đề xuất của mình. Ứng dụng chỉ merge đúng bản guard đã kiểm: ai sửa thêm trên Git sau đó thì phải merge trên Git.
+8. **Rút đề xuất.** Muốn sửa lại hoặc MR bị xung đột thì bấm "Rút đề xuất": MR trên Git được đóng, lô trở về trạng thái đã đạt và mở lại được.
+
+Mã của mục (ví dụ `RULE-0001`) có thể đổi lúc mở MR nếu kho đã có mục khác dùng mã đó. Danh sách mã đổi nằm trong mô tả MR.
 
 ## Thứ tự ưu tiên khi hai nguồn nói khác nhau
 

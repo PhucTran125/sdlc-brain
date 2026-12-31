@@ -84,7 +84,7 @@ function WorkingFiles({ project, raws, onChanged }: Props) {
         {raws.length === 0 ? (
           <Empty icon={Files} title="Chưa có file nào">Kéo thả file vào khung phía trên để bắt đầu.</Empty>
         ) : <RawTable raws={raws} picked={picked} onToggle={toggle} />}
-        <BatchForm projectId={project.id} picked={Array.from(picked)} />
+        <BatchForm project={project} picked={Array.from(picked)} />
       </Card>
     </>
   );

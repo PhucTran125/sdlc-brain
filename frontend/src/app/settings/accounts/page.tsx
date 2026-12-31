@@ -19,7 +19,7 @@ const fetchAccounts = () => unwrap(api.GET("/api/accounts"));
 const TEXT: Record<Change, { title: string; action: string; body: string; danger?: boolean }> = {
   lock: { title: "Khóa tài khoản", action: "Khóa tài khoản", danger: true, body: "Người này bị đăng xuất ngay ở mọi máy và không đăng nhập lại được. Token Git của họ bị xóa. Dữ liệu và lịch sử vẫn giữ." },
   unlock: { title: "Mở khóa tài khoản", action: "Mở khóa", body: "Người này đăng nhập lại được bằng mật khẩu cũ, nhưng phải nhập lại token Git." },
-  reset: { title: "Cấp lại mật khẩu", action: "Cấp lại", danger: true, body: "Mật khẩu cũ mất tác dụng và người này bị đăng xuất ngay ở mọi máy. Bạn nhận một mật khẩu tạm mới." },
+  reset: { title: "Cấp lại mật khẩu", action: "Cấp lại", danger: true, body: "Mật khẩu cũ mất tác dụng và người này bị đăng xuất ngay ở mọi máy. Token Git của họ cũng bị xóa, họ phải nhập lại. Bạn nhận một mật khẩu tạm mới." },
   "make-admin": { title: "Đặt làm quản trị hệ thống", action: "Đặt làm quản trị", body: "Người này sẽ thấy mọi dự án, quản lý được tài khoản, thành viên và máy chủ Git." },
   "drop-admin": { title: "Bỏ quyền quản trị", action: "Bỏ quyền", danger: true, body: "Người này chỉ còn thấy những dự án họ là thành viên." },
 };

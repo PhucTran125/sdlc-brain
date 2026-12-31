@@ -19,8 +19,9 @@ export function usePolled<T>(fetcher: () => Promise<T>, intervalMs = 0) {
           setError(null);
         }
       } catch (e) {
-        if (!alive) return;
-        if (e instanceof ApiError && e.status === 404) setData(null);
+        const status = e instanceof ApiError ? e.status : 0;
+        if (!alive || status === 401) return;
+        if (status === 404) setData(null);
         setError(problemText(e instanceof Error ? { detail: e.message } : e));
       }
     };

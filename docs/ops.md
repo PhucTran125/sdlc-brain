@@ -41,7 +41,7 @@ Máy chủ không giữ khóa AI nào và không có AI dùng chung (ADR-0020). 
 
 ## Production
 
-1. Đặt `KB_AUTH_MODE=password` và `KB_SECRET_KEY` (`openssl rand -hex 32`). Đổi `POSTGRES_PASSWORD`.
+1. Đặt `KB_AUTH_MODE=password` và `KB_SECRET_KEY` (`openssl rand -hex 32`). Đổi `POSTGRES_PASSWORD`. Đặt `KB_DEMO_REPLAY=` (rỗng) để tắt demo, nếu không kết quả chuẩn hóa là mẫu ghi sẵn.
 2. Chạy sau reverse proxy HTTPS (mẫu `deploy/Caddyfile.example`). Chỉ `127.0.0.1:3000` được mở ra proxy; cổng api 8000 đã chỉ bind localhost. Proxy phải tự đặt `X-Forwarded-For` và bỏ giá trị do trình duyệt gửi lên (Caddy làm sẵn), nếu không giới hạn theo địa chỉ mạng bị giả mạo được.
 3. Migration chạy bằng service `migrate` trước api và worker (`alembic upgrade head`); nâng cấp: `docker compose up -d --build`.
 4. Tạo quản trị đầu tiên, mật khẩu tạm chỉ hiện một lần:
@@ -49,6 +49,8 @@ Máy chủ không giữ khóa AI nào và không có AI dùng chung (ADR-0020). 
    ```bash
    docker compose -f deploy/docker-compose.yml exec api kb create-admin 00123 --name "Họ tên"
    ```
+
+   Khi đã có người đăng nhập thật thì chế độ `dev` không chạy trên cơ sở dữ liệu đó nữa, để quên biến môi trường cũng không mở toang ứng dụng.
 
    Lệnh này cũng dùng để cứu khi quản trị bị khóa hoặc quên mật khẩu: chạy lại với cùng mã, không cần `--name`.
 5. Phiên đăng nhập 8 giờ, lưu trong DB. Khóa tài khoản, cấp lại hoặc đổi mật khẩu thì các phiên đó mất hiệu lực ở yêu cầu kế tiếp. Đăng xuất mọi người: `DELETE FROM auth_session`.
@@ -65,17 +67,11 @@ Máy chủ không giữ khóa AI nào và không có AI dùng chung (ADR-0020). 
 ### Nâng cấp từ bản đăng nhập GitHub
 
 1. Sao lưu DB. Bản này **xóa hẳn** cấu hình AI và khóa AI đã lưu trong ứng dụng.
-2. Bỏ `KB_ADMINS`, `KB_ALLOWED_USERS`, `KB_SESSION_KEY`, `KB_OAUTH_*`, `KB_PUBLIC_URL`, `KB_GIT_*`, `KB_LLM_CONFIG`; đổi `KB_AUTH_MODE=oauth` thành `password`.
-3. Chạy migration. Dự án đang có kho được chuyển sang máy chủ Git tương ứng. Dùng GitLab riêng hoặc nhánh gốc khác `main` thì truyền giá trị cũ cho đúng lần chạy này:
-
-   ```bash
-   docker compose -f deploy/docker-compose.yml run --rm -e KB_GIT_BASE_URL=https://git.example.com -e KB_GIT_BASE_BRANCH=main migrate
-   ```
-
-   GitHub Enterprise thì phải thêm máy chủ và chọn lại kho bằng tay.
+2. Bỏ `KB_ADMINS`, `KB_ALLOWED_USERS`, `KB_SESSION_KEY`, `KB_OAUTH_*`, `KB_PUBLIC_URL`, `KB_GIT_TOKEN`, `KB_LLM_CONFIG`; đổi `KB_AUTH_MODE=oauth` thành `password`.
+3. Giữ `KB_GIT_BASE_URL` và `KB_GIT_BASE_BRANCH` trong `deploy/.env` cho lần nâng cấp này, rồi chạy `docker compose up -d --build`. Dự án đang có kho được chuyển sang máy chủ Git tương ứng. Có dự án GitLab mà thiếu `KB_GIT_BASE_URL` thì bước `migrate` dừng lại và chưa đổi gì, để token nội bộ không bị gửi nhầm sang gitlab.com. Nâng cấp xong thì bỏ hai biến này.
 4. Tạo quản trị đầu tiên, tạo tài khoản cho mọi người, thêm thành viên vào từng dự án cũ. Trước khi thêm, chỉ quản trị hệ thống thấy các dự án đó.
 5. Nối dữ liệu cũ về tài khoản mới (chạy lại nhiều lần không sao): `kb link-user <tên GitHub cũ> <mã nhân viên>`.
-6. Mỗi người nhập token Git ở trang Tài khoản của tôi. MR đã mở từ trước thì merge trên Git.
+6. Mỗi người nhập token Git ở trang Tài khoản của tôi. MR đã mở từ trước thì merge trên Git rồi bấm "Cập nhật trạng thái", hoặc bấm "Rút đề xuất" để mở lại.
 
 ## Sao lưu và dữ liệu
 
@@ -89,6 +85,7 @@ Máy chủ không giữ khóa AI nào và không có AI dùng chung (ADR-0020). 
 | 403 "Origin không hợp lệ" | Đặt `KB_ALLOWED_ORIGINS` cho domain mà trình duyệt dùng |
 | Lô "Lỗi: lỗi khi xử lý (..., job #N)" | Job đã hết lượt thử (`dead`). Xem `job.last_error` và log `worker`, sửa rồi "Chạy lại" |
 | Trang lô báo "Chưa mở được MR" | Lý do nằm ngay trong thông báo: token thiếu quyền, kho hoặc nhánh gốc sai, Git không trả lời. Sửa rồi bấm lại |
+| Không đổi được kho của dự án | Còn lô có MR ở kho cũ. Vào từng lô để merge hoặc bấm "Rút đề xuất" |
 | Không merge được dù có vai trò duyệt | Tài khoản Git của người đó chưa được merge vào nhánh gốc, hoặc nội dung trên Git đã khác bản đã kiểm |
 | Quản trị hệ thống không vào được | `kb create-admin <mã>` trên máy chủ |
 | "Quá nhiều yêu cầu" khi đăng nhập | Chờ hết 15 phút, hoặc khởi động lại api để xóa bộ đếm |

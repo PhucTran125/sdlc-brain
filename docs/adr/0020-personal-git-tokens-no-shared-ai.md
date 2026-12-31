@@ -18,6 +18,8 @@ Một token Git chung làm mọi MR mang tên một người, và ai cấu hình
 - Mỗi người nhập token Git của mình, mã hóa bằng `KB_SECRET_KEY`. Đọc kho, mở MR và merge đều dùng token của người bấm, nên phải qua cả quyền trong ứng dụng lẫn quyền trên Git.
 - Quản trị hệ thống khai danh sách máy chủ Git, không có API sửa địa chỉ. Hai dự án không dùng chung repo.
 - Merge gửi kèm mã commit guard đã kiểm. Nội dung trên Git đã khác thì không merge từ ứng dụng.
+- Mã mục được cấp lúc chuẩn hóa nên hai lô song song có thể trùng mã. Lúc mở MR, mục trùng với kho được cấp mã mới và sửa mọi chỗ nhắc tới, không cần AI.
+- Người đề xuất rút lại được đề xuất. Đây cũng là lối ra khi kho bị đổi tên hoặc MR xung đột.
 - Bỏ cấu hình AI trong ứng dụng. Máy chủ không gọi AI, trừ chế độ demo. Lệnh `kb` vẫn dùng `config/llm.yaml` của người chạy lệnh.
 
 ## Hệ quả

@@ -1,35 +1,26 @@
 "use client";
 
-import { ExternalLink, GitMerge, GitPullRequest, RefreshCw, RotateCcw } from "lucide-react";
+import { ExternalLink, GitMerge, GitPullRequest, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { api, type GitToken, problemText, type Project, type Submission, unwrap } from "@/lib/api";
+import { api, problemText, type Project, type Submission } from "@/lib/api";
 import { can, reasonFor, type ReviewStep, reviewStep } from "@/lib/permissions";
 import { dateText } from "@/lib/text";
-import { usePolled } from "@/lib/usePolled";
+import { useGitToken } from "@/lib/useGitToken";
 import { useMe } from "./AuthGate";
+import { NeedToken } from "./git/NeedToken";
 import { Button } from "./ui/Button";
 import { Card, CardHead } from "./ui/Card";
 import { Confirm } from "./ui/Confirm";
 import { Alert, Notice, Spinner } from "./ui/Feedback";
 
 type Props = { submission: Submission; project: Project; items: number; onChanged: () => void };
-type Action = "merge-request" | "sync-review" | "retry" | "merge";
+type Action = "merge-request" | "sync-review" | "retry" | "merge" | "withdraw";
 
 const LINK = "font-medium text-primary underline underline-offset-2";
-const fetchTokens = () => unwrap(api.GET("/api/me/git-tokens"));
 
 function Say({ children }: { children: ReactNode }) {
   return <p className="text-sm">{children}</p>;
-}
-
-function NeedToken({ project, submission }: { project: Project; submission: Submission }) {
-  return (
-    <Say>
-      Bước này chạy bằng tài khoản Git của bạn. Bạn chưa nhập token cho {project.git_server_name}.{" "}
-      <Link className={LINK} href={`/account?ve=/submissions/${submission.id}`}>Nhập token</Link>
-    </Say>
-  );
 }
 
 function Merged({ submission, project }: { submission: Submission; project: Project }) {
@@ -61,7 +52,7 @@ const STEPS: Record<ReviewStep, (props: StepProps) => ReactNode> = {
       {can(project, "project.configure") ? <Link className={LINK} href={`/projects/${project.id}#kho-git`}>Cài kho Git</Link> : "Nhờ quản trị dự án cấu hình kho."}
     </Say>
   ),
-  "need-token": ({ project, submission }) => <NeedToken project={project} submission={submission} />,
+  "need-token": ({ project, submission }) => <NeedToken project={project} back={`/submissions/${submission.id}`} />,
   open: ({ busy, onRun }) => (
     <div className="flex flex-wrap items-center gap-3">
       <Button disabled={busy} onClick={() => onRun("merge-request")}><GitPullRequest aria-hidden className="size-4" />Mở MR đề xuất</Button>
@@ -75,7 +66,9 @@ const STEPS: Record<ReviewStep, (props: StepProps) => ReactNode> = {
   merged: ({ submission, project }) => <Merged submission={submission} project={project} />,
 };
 
-function RequestLink({ submission, canSync, busy, onRun }: { submission: Submission; canSync: boolean; busy: boolean; onRun: (action: Action) => void }) {
+type LinkProps = { submission: Submission; canSync: boolean; canWithdraw: boolean; busy: boolean; onRun: (action: Action) => void; onWithdraw: () => void };
+
+function RequestLink({ submission, canSync, canWithdraw, busy, onRun, onWithdraw }: LinkProps) {
   if (!submission.mr_url) return null;
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -84,22 +77,24 @@ function RequestLink({ submission, canSync, busy, onRun }: { submission: Submiss
         {submission.mr_url}
       </a>
       {submission.status === "mr_opened" && canSync ? (
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => onRun("sync-review")}><RefreshCw aria-hidden className="size-4" />Cập nhật trạng thái</Button>
+        <>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => onRun("sync-review")}><RefreshCw aria-hidden className="size-4" />Cập nhật trạng thái</Button>
+          {canWithdraw ? <Button size="sm" variant="ghost" disabled={busy} onClick={onWithdraw}><Undo2 aria-hidden className="size-4" />Rút đề xuất</Button> : null}
+        </>
       ) : null}
     </div>
   );
 }
 
 export function ReviewPanel({ submission, project, items, onChanged }: Props) {
-  const { data: tokens } = usePolled<GitToken[]>(fetchTokens);
+  const { token, missing } = useGitToken(project);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const token = tokens?.find((t) => t.server_id === project.git_server_id);
+  const [asking, setAsking] = useState<"merge" | "withdraw" | null>(null);
   const step = reviewStep({
     status: submission.status,
     hasRepo: project.git_server_id !== null,
-    hasToken: tokens === null || token !== undefined,
+    hasToken: !missing,
     project,
   });
 
@@ -109,8 +104,13 @@ export function ReviewPanel({ submission, project, items, onChanged }: Props) {
     const { error: err } = await api.POST(`/api/submissions/{submission_id}/${action}`, { params: { path: { submission_id: submission.id } } });
     setBusy(false);
     if (err) return setError(problemText(err));
-    setAsking(false);
+    setAsking(null);
     onChanged();
+  }
+
+  function ask(what: "merge" | "withdraw") {
+    setError(null);
+    setAsking(what);
   }
 
   const shared = { submission, project, busy, onRun: (action: Action) => void run(action) };
@@ -119,12 +119,15 @@ export function ReviewPanel({ submission, project, items, onChanged }: Props) {
       <CardHead id="mr-tieu-de" title="Đưa vào kho tri thức" hint="Đề xuất bằng MR, người có quyền duyệt rồi mới vào kho." />
       {asking ? null : <Alert message={error ?? submission.mr_error} />}
       <div className="space-y-3">
-        <RequestLink submission={submission} canSync={token !== undefined} busy={busy} onRun={shared.onRun} />
-        {STEPS[step]({ ...shared, step, onAsk: () => { setError(null); setAsking(true); } })}
+        <RequestLink submission={submission} canSync={token !== undefined} canWithdraw={can(project, "kb.propose")} busy={busy} onRun={shared.onRun} onWithdraw={() => ask("withdraw")} />
+        {STEPS[step]({ ...shared, step, onAsk: () => ask("merge") })}
       </div>
-      <Confirm open={asking} title="Duyệt và merge vào kho" action="Merge vào kho" busy={busy} error={error} onConfirm={() => void run("merge")} onClose={() => setAsking(false)}>
+      <Confirm open={asking === "merge"} title="Duyệt và merge vào kho" action="Merge vào kho" busy={busy} error={error} onConfirm={() => void run("merge")} onClose={() => setAsking(null)}>
         <p>{items} mục tri thức của lô <strong>{submission.title}</strong> sẽ vào kho <strong>{project.git_project}</strong>, nhánh <strong>{project.git_base_branch}</strong>.</p>
         <p>Merge bằng tài khoản Git: <strong>{token?.username}</strong>.</p>
+      </Confirm>
+      <Confirm open={asking === "withdraw"} title="Rút đề xuất" action="Rút đề xuất" danger busy={busy} error={error} onConfirm={() => void run("withdraw")} onClose={() => setAsking(null)}>
+        <p>MR trên Git sẽ được đóng và lô trở về trạng thái đã đạt. Kết quả chuẩn hóa vẫn giữ, có thể đề xuất lại.</p>
       </Confirm>
     </Card>
   );

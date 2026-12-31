@@ -101,6 +101,20 @@ test("từ tạo tài khoản tới merge vào kho", async ({ browser }) => {
   await dialog.getByRole("button", { name: "Merge vào kho" }).click();
   await expect(page.getByText(/Đã merge vào nhom\/kb bởi Đỗ Bùi An/)).toBeVisible();
   await expect(page.getByText("Đã vào kho").first()).toBeVisible();
+
+  await page.getByRole("link", { name: "Duyệt đơn demo" }).click();
+  await page.getByRole("checkbox", { name: "Chọn intake.md" }).check();
+  await page.getByLabel("Tên lô chuẩn hóa").fill("Lô trùng mã");
+  await page.getByRole("button", { name: /Chuẩn hóa 1 file/ }).click();
+  await page.getByRole("button", { name: "Mở MR đề xuất" }).click({ timeout: 45_000 });
+  await page.getByRole("button", { name: "Rút đề xuất" }).click({ timeout: 30_000 });
+  await expectAccessible(page, "xác nhận rút đề xuất");
+  await page.getByRole("dialog").getByRole("button", { name: "Rút đề xuất" }).click();
+  await page.getByRole("button", { name: "Mở MR đề xuất" }).click();
+  await page.getByRole("button", { name: "Duyệt và merge" }).click({ timeout: 30_000 });
+  await page.getByRole("dialog").getByRole("button", { name: "Merge vào kho" }).click();
+  await expect(page.getByText(/Đã merge vào nhom\/kb/)).toBeVisible();
+  await expect(page.locator('[id^="item-RULE-"]').first()).toBeVisible();
 });
 
 test("file sai định dạng bị từ chối rõ ràng", async ({ browser }) => {

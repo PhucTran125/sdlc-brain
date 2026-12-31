@@ -30,6 +30,9 @@ api.use({
     if (schemaPath !== "/api/auth/login") await watchSession(response);
     return undefined;
   },
+  onError() {
+    return Response.json({ detail: "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại." }, { status: 503 });
+  },
 });
 
 export class ApiError extends Error {

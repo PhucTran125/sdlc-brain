@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminPage, expectAccessible, intake, join, person, project } from "./helpers";
+import { adminPage, expectAccessible, intake, join, PASSWORD, person, project, signIn } from "./helpers";
 
 test("mỗi người chỉ thấy và làm đúng phần của mình", async ({ browser }) => {
   test.setTimeout(120_000);
@@ -40,6 +40,13 @@ test("mỗi người chỉ thấy và làm đúng phần của mình", async ({ 
 
   await admin.request.delete(`/api/projects/${id}/members/${other.id}`);
   await expect(other.page.getByText("Không tìm thấy lô").first()).toBeVisible({ timeout: 10_000 });
+
+  await ba.page.goto(`/projects/${id}`);
+  await ba.page.getByLabel("Nội dung").fill("Đang gõ dở một ghi chú dài");
+  await ba.page.request.post("/api/auth/logout");
+  await expect(ba.page.getByText("Phiên làm việc đã kết thúc")).toBeVisible({ timeout: 10_000 });
+  await signIn(ba.page, ba.code, PASSWORD);
+  await expect(ba.page.getByLabel("Nội dung")).toHaveValue("Đang gõ dở một ghi chú dài");
 
   await admin.goto("/settings/accounts");
   await admin.getByLabel("Tìm theo mã hoặc tên").fill("lan ba");

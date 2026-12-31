@@ -11,9 +11,9 @@ import { Alert, Spinner } from "./ui/Feedback";
 
 type State =
   | { kind: "loading" }
-  | { kind: "anon"; expired: boolean }
+  | { kind: "anon" }
   | { kind: "error"; message: string }
-  | { kind: "user"; me: Me };
+  | { kind: "user"; me: Me; expired: boolean };
 
 const AuthContext = createContext<Me | null>(null);
 
@@ -21,9 +21,9 @@ export const useMe = () => useContext(AuthContext);
 
 async function readMe(): Promise<State> {
   try {
-    return { kind: "user", me: await unwrap(api.GET("/api/auth/me")) };
+    return { kind: "user", me: await unwrap(api.GET("/api/auth/me")), expired: false };
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) return { kind: "anon", expired: false };
+    if (e instanceof ApiError && e.status === 401) return { kind: "anon" };
     return { kind: "error", message: e instanceof Error ? e.message : "Lỗi không rõ" };
   }
 }
@@ -48,7 +48,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     void readMe().then((next) => { if (alive) setState(next); });
     const stop = onSessionProblem((screen) => {
       if (screen === "password") return refresh();
-      setState((now) => (now.kind === "user" ? { kind: "anon", expired: true } : now));
+      setState((now) => (now.kind === "user" ? { ...now, expired: true } : now));
     });
     return () => { alive = false; stop(); };
   }, [refresh]);
@@ -56,7 +56,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (state.kind === "loading") return <div className="p-8"><Spinner /></div>;
   if (state.kind === "error") return <div className="p-8"><Alert message={state.message} /></div>;
   if (state.kind === "anon") {
-    return <Frame><LoginForm expired={state.expired} onSignedIn={(me) => setState({ kind: "user", me })} /></Frame>;
+    return <Frame><LoginForm expired={false} onSignedIn={(me) => setState({ kind: "user", me, expired: false })} /></Frame>;
   }
   if (state.me.must_change_password) {
     return (
@@ -67,5 +67,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </Frame>
     );
   }
-  return <AuthContext.Provider value={state.me}>{children}</AuthContext.Provider>;
+  const { me, expired } = state;
+  function resume(next: Me) {
+    if (next.code === me.code) setState({ kind: "user", me: next, expired: false });
+    else window.location.reload();
+  }
+  return (
+    <AuthContext.Provider value={me}>
+      <div hidden={expired}>{children}</div>
+      {expired ? <Frame><LoginForm expired onSignedIn={resume} /></Frame> : null}
+    </AuthContext.Provider>
+  );
 }

@@ -4,7 +4,9 @@ import { MessageCircleQuestion, Send } from "lucide-react";
 import { useState } from "react";
 import { api, type Project, problemText, type Question, type Submission } from "@/lib/api";
 import { can, reasonFor } from "@/lib/permissions";
+import { useGitToken } from "@/lib/useGitToken";
 import { useMe } from "./AuthGate";
+import { NeedToken } from "./git/NeedToken";
 import { Pill } from "./ui/Badge";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
@@ -24,7 +26,8 @@ export function QuestionsView({ submission, project, questions, onSent, onSegmen
   const [error, setError] = useState<string | null>(null);
   const open = questions.filter((q) => q.state === "open");
   const blocked = whyNot(submission, project, useMe()?.ai_mode === "demo");
-  const canAnswer = blocked === null;
+  const { missing } = useGitToken(project);
+  const canAnswer = blocked === null && !missing;
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
@@ -81,6 +84,7 @@ export function QuestionsView({ submission, project, questions, onSent, onSegmen
         </Button>
       ) : null}
       {blocked && open.length > 0 ? <p className="text-sm text-muted">{blocked}</p> : null}
+      {!blocked && missing ? <NeedToken project={project} back={`/submissions/${submission.id}`} /> : null}
     </form>
   );
 }

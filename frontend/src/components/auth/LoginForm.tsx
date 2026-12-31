@@ -29,7 +29,7 @@ export function LoginForm({ expired, onSignedIn }: Props) {
   return (
     <form onSubmit={submit} className="space-y-4">
       <h1 className="text-xl font-semibold">Đăng nhập SDLC Brain</h1>
-      {expired && !error ? <Notice kind="info" live>Phiên làm việc đã kết thúc. Đăng nhập lại để tiếp tục.</Notice> : null}
+      {expired && !error ? <Notice kind="info" live>Phiên làm việc đã kết thúc. Đăng nhập lại để làm tiếp, những gì đang gõ vẫn còn.</Notice> : null}
       <Alert message={error} />
       <Field id="ma-nhan-vien" label="Mã nhân viên">
         <Input id="ma-nhan-vien" required autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={100} value={code} onChange={(e) => setCode(e.target.value)} />

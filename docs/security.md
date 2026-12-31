@@ -6,12 +6,12 @@ Tiêu chí tham chiếu: OWASP ASVS 5.0 mức L1 và OWASP Top 10 cho ứng dụ
 
 | Nhóm | Biện pháp | Kiểm bằng |
 |---|---|---|
-| Xác thực | Mã nhân viên và mật khẩu, băm Argon2id (19 MiB, 2 vòng); sai mã hay sai mật khẩu trả lời như nhau, thời gian tính toán như nhau; mật khẩu tạm hết hạn sau 7 ngày và buộc đổi; tối thiểu 12 ký tự; chế độ `dev` chỉ để thử | `test_accounts.py`, `test_auth.py` |
+| Xác thực | Mã nhân viên và mật khẩu, băm Argon2id (19 MiB, 2 vòng); sai mã hay sai mật khẩu trả lời như nhau, thời gian tính toán như nhau; mật khẩu tạm hết hạn sau 7 ngày và buộc đổi; tối thiểu 12 ký tự; chế độ `dev` chỉ để thử, và không chạy khi cơ sở dữ liệu đã có người dùng thật | `test_accounts.py`, `test_auth.py` |
 | Phiên | Token ngẫu nhiên 256 bit, DB chỉ giữ SHA-256; cookie `HttpOnly`, `SameSite=Lax`, `Secure`; hết hạn 8 giờ; đăng xuất, khóa, đổi hay cấp lại mật khẩu thì mất hiệu lực ngay, kể cả luồng tiến độ đang mở | `test_auth.py`, `test_accounts_api.py`, `test_api_access.py` |
-| Token Git của từng người | Mã hóa Fernet (khóa dẫn xuất HKDF từ `KB_SECRET_KEY`); chỉ ghi, không trả về, không vào log, nhật ký hay thông báo lỗi; chỉ chủ nhân dùng; khóa tài khoản thì xóa; không theo chuyển hướng HTTP | `test_git_access.py` |
+| Token Git của từng người | Mã hóa Fernet (khóa dẫn xuất HKDF từ `KB_SECRET_KEY`); chỉ ghi, không trả về, không vào log, nhật ký hay thông báo lỗi; chỉ chủ nhân dùng; khóa tài khoản hay cấp lại mật khẩu thì xóa; không theo chuyển hướng HTTP | `test_git_access.py` |
 | Địa chỉ máy chủ Git | Chỉ quản trị hệ thống khai; bắt buộc `https` trừ máy cục bộ; không có API sửa địa chỉ | `test_git_access.py` |
 | Phân quyền | Vai trò theo dự án, kiểm ở mọi API; người ngoài nhận 404 giống hệt dự án không tồn tại; test quét toàn bộ route và chạy từng vai trò trên từng API | `test_access.py`, `test_api_access.py`, `test_members_api.py` |
-| Toàn vẹn khi duyệt | Chỉ BA, Tech lead, Dev leader merge được; gửi kèm mã commit guard đã kiểm, nội dung khác thì Git từ chối | `test_merge.py` |
+| Toàn vẹn khi duyệt | Chỉ BA, Tech lead, Dev leader merge được; gửi kèm mã commit guard đã kiểm, nội dung khác thì Git từ chối. Nhánh và commit được tạo một lần từ đúng bản gốc đã đọc, nên không ai chen nội dung vào trước được. Mục trùng mã với kho được cấp mã mới, không ghi đè | `test_merge.py`, `test_githost.py` |
 | Giới hạn tần suất | Cửa sổ trượt: ghi theo IP; đăng nhập theo cặp mã và IP, theo mã, theo IP; lưu token Git và đổi mật khẩu theo tài khoản; trả 429 kèm `Retry-After` | `test_auth.py` |
 | CSRF | Thao tác ghi kiểm `Origin` khớp `Host`/`X-Forwarded-Host` hoặc `KB_ALLOWED_ORIGINS` | `test_origin_check_blocks_cross_site_writes` |
 | Kiểm tra đầu vào | Pydantic cho mọi body; upload kiểm kích thước, tên, **loại thật theo magic bytes**, đuôi khớp nội dung, UTF-8 | `test_ingest.py`, `test_api.py` |
