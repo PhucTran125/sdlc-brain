@@ -39,6 +39,8 @@ class ProjectOut(Out):
     git_host: str
     git_project: str | None
     created_at: dt.datetime
+    permissions: list[str]
+    roles: list[str]
 
 
 class GitIn(BaseModel):

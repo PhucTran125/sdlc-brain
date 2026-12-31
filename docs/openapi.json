@@ -669,6 +669,20 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
           }
         },
         "required": [
@@ -677,7 +691,9 @@
           "local_only",
           "git_host",
           "git_project",
-          "created_at"
+          "created_at",
+          "permissions",
+          "roles"
         ],
         "title": "ProjectOut",
         "type": "object"

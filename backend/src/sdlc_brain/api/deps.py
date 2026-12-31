@@ -5,9 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy.orm import Session
 
-from ..db import models as tables
 from ..settings import Settings
 from ..store import RawStore
 from .auth import AdminDep, UserDep, require_same_origin
@@ -44,32 +42,13 @@ def require_ai(request: Request) -> None:
         )
 
 
-AiDep = Depends(require_ai)
-
-
-def project_or_404(session: Session, project_id: int) -> tables.Project:
-    project = session.get(tables.Project, project_id)
-    if project is None:
-        raise Problem(404, "Không có dự án")
-    return project
-
-
-def submission_or_404(session: Session, submission_id: int) -> tables.Submission:
-    sub = session.get(tables.Submission, submission_id)
-    if sub is None:
-        raise Problem(404, "Không có bài nộp")
-    return sub
-
-
 __all__ = [
     "AdminDep",
-    "AiDep",
     "GuardDep",
     "SessionDep",
     "SettingsDep",
     "StoreDep",
     "UserDep",
     "has_ai",
-    "project_or_404",
-    "submission_or_404",
+    "require_ai",
 ]

@@ -670,6 +670,10 @@ export interface components {
             local_only: boolean;
             /** Name */
             name: string;
+            /** Permissions */
+            permissions: string[];
+            /** Roles */
+            roles: string[];
         };
         /** QuestionOut */
         QuestionOut: {
