@@ -24,7 +24,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+agent = ["mcp>=2.4"]
 dev = [
+  "mcp>=2.4",
   "pytest>=8",
   "hypothesis>=6",
   "ruff>=0.6",
