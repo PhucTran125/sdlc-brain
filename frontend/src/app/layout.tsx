@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AuthGate } from "@/components/AuthGate";
-import { ConnectionBar, ConnectionProvider } from "@/components/llm/Connection";
+import { DemoBar } from "@/components/DemoBar";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
 
@@ -26,13 +26,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Bỏ qua tới nội dung chính
         </a>
         <AuthGate>
-          <ConnectionProvider>
-            <Nav />
-            <ConnectionBar />
-            <main id="noi-dung" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
-              {children}
-            </main>
-          </ConnectionProvider>
+          <Nav />
+          <DemoBar />
+          <main id="noi-dung" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
+            {children}
+          </main>
         </AuthGate>
       </body>
     </html>

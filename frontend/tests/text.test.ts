@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyLines, itemsCiting, splitInline, TERMINAL } from "../src/lib/text";
+import { bodyLines, itemsCiting, splitInline, TERMINAL, matches } from "../src/lib/text";
 
 describe("splitInline", () => {
   it("tách thẻ đoạn nguồn khỏi văn bản", () => {
@@ -53,5 +53,13 @@ describe("TERMINAL", () => {
   it("chứa các trạng thái kết thúc", () => {
     expect(TERMINAL.has("processing")).toBe(false);
     expect(TERMINAL.has("needs_ba")).toBe(true);
+  });
+});
+
+describe("matches", () => {
+  it("tìm không cần dấu và không phân biệt hoa thường", () => {
+    expect(matches("00123 Đỗ Bùi An", "do bui")).toBe(true);
+    expect(matches("00123 Đỗ Bùi An", " 0012 ")).toBe(true);
+    expect(matches("00123 Đỗ Bùi An", "bình")).toBe(false);
   });
 });

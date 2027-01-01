@@ -6,11 +6,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.segment import Segment
-from ..db.models import AuditEvent, Project, RawItem, RawSegment
+from ..db.models import Account, Project, RawItem, RawSegment
 from ..ingest import NeedsVision, UnsupportedFile, read_bytes, source_rank, validate_upload
 from ..ingest.pdf import NoTextLayer
 from ..llm import LLMProvider
 from ..store import RawStore
+from . import audit
 
 
 def _text_of(kind: str, data: bytes) -> str | None:
@@ -55,7 +56,7 @@ def ingest_raw(
     project_id: int,
     name: str,
     data: bytes,
-    user: str,
+    user: Account,
     max_bytes: int,
     vision: LLMProvider | None = None,
     kind_override: str | None = None,
@@ -75,7 +76,8 @@ def ingest_raw(
         storage_uri=store.put(valid.sha256, data),
         size=valid.size,
         source_rank=source_rank(valid.name, kind, _text_of(kind, data)),
-        uploaded_by=user,
+        uploaded_by=user.code,
+        uploaded_by_id=user.id,
     )
     session.add(raw)
     session.flush()
@@ -86,14 +88,15 @@ def ingest_raw(
     except (NeedsVision, NoTextLayer, UnsupportedFile) as exc:
         raw.parse_status = "failed"
         raw.parse_error = str(exc)
-    session.add(
-        AuditEvent(
-            actor=user,
-            action="raw.upload",
-            subject_type="raw_item",
-            subject_id=str(raw.id),
-            detail={"sha256": valid.sha256, "kind": kind, "status": raw.parse_status},
-        )
+    audit.record(
+        session,
+        user,
+        "raw.upload",
+        "raw_item",
+        raw.id,
+        sha256=valid.sha256,
+        kind=kind,
+        status=raw.parse_status,
     )
     session.flush()
     return raw

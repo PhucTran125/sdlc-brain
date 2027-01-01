@@ -1,6 +1,6 @@
 # ADR-0014: Kho tri thức đích là GitHub; người dùng tự cấu hình AI của mình
 
-* Trạng thái: chấp nhận
+* Trạng thái: chấp nhận; phần token Git và cấu hình AI đã thay bằng ADR-0020
 * Ngày: 2026-12-07
 
 ## Bối cảnh và vấn đề

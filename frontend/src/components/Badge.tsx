@@ -3,7 +3,7 @@ import { Pill, type Tone } from "./ui/Badge";
 
 const TONE: Record<string, Tone> = {
   passed: "ok", warned: "warn", needs_ba: "warn", escalated: "bad", error: "bad",
-  mr_opened: "info", merged: "ok", processing: "info", queued: "neutral",
+  mr_opening: "info", mr_opened: "info", merged: "ok", processing: "info", queued: "neutral",
 };
 
 export function StatusBadge({ status }: { status: string }) {

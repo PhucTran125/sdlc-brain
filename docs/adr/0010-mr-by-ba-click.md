@@ -1,6 +1,6 @@
 # ADR-0010: MR do BA chủ động mở, kiểm toàn vẹn nội dung và chỉ ghi trong kb/
 
-* Trạng thái: chấp nhận
+* Trạng thái: chấp nhận; người mở và cách duyệt đã đổi ở ADR-0020
 * Ngày: 2026-12-07
 
 ## Bối cảnh và vấn đề

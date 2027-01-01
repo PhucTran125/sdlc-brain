@@ -14,3 +14,4 @@ data/
 mutants/
 backend/coverage.json
 .coverage
+frontend/e2e/.auth/

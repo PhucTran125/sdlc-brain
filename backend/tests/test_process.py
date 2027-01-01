@@ -6,6 +6,7 @@ from sdlc_brain.db import queue
 from sdlc_brain.guard import GuardConfig
 from sdlc_brain.llm import BudgetExceeded
 from sdlc_brain.llm.fake import FakeProvider
+from sdlc_brain.services.accounts import dev_account
 from sdlc_brain.services.ingest import ingest_raw
 from sdlc_brain.services.process import process_submission, repair_submission
 from sdlc_brain.services.providers import Providers
@@ -29,10 +30,16 @@ def setup(db, tmp_path):
     store = LocalRawStore(tmp_path)
     text = (SAMPLES / "intake.md").read_bytes()
     raw = ingest_raw(
-        db, store, project_id=project.id, name="intake.md", data=text, user="ba1", max_bytes=LIMIT
+        db,
+        store,
+        project_id=project.id,
+        name="intake.md",
+        data=text,
+        user=dev_account(db, "ba1"),
+        max_bytes=LIMIT,
     )
     sub = create_submission(
-        db, project_id=project.id, raw_ids=[raw.id], title="Duyệt đơn", user="ba1"
+        db, project_id=project.id, raw_ids=[raw.id], title="Duyệt đơn", user=dev_account(db, "ba1")
     )
     db.commit()
     return project, store, sub
@@ -87,7 +94,7 @@ def test_blocking_question_then_answer_flow(db, setup):
             store,
             submission_id=sub.id,
             answers={"Q-9999": "x"},
-            user="ba1",
+            user=dev_account(db, "ba1"),
             max_bytes=LIMIT,
         )
     submit_answers(
@@ -95,7 +102,7 @@ def test_blocking_question_then_answer_flow(db, setup):
         store,
         submission_id=sub.id,
         answers={question.kb_id: "Tính trước thuế"},
-        user="ba1",
+        user=dev_account(db, "ba1"),
         max_bytes=LIMIT,
     )
     db.commit()
@@ -127,25 +134,29 @@ def test_budget_exceeded_marks_error_and_retry_requeues(db, setup):
     db.commit()
     row = db.get(tables.Submission, sub.id)
     assert row.status == "error" and "ngân sách" in row.error
-    retry_submission(db, sub.id, "ba1")
+    retry_submission(db, sub.id, dev_account(db, "ba1"))
     assert row.status == "queued" and row.error is None
 
 
 def test_create_submission_rejects_foreign_raw(db, setup):
     project, _, _ = setup
     with pytest.raises(SubmissionError):
-        create_submission(db, project_id=project.id, raw_ids=[999], title="x", user="u")
+        create_submission(
+            db, project_id=project.id, raw_ids=[999], title="x", user=dev_account(db, "ba1")
+        )
     with pytest.raises(SubmissionError):
-        create_submission(db, project_id=project.id, raw_ids=[], title="x", user="u")
+        create_submission(
+            db, project_id=project.id, raw_ids=[], title="x", user=dev_account(db, "ba1")
+        )
 
 
 def test_retry_only_for_error_status(db, setup):
     _, _, sub = setup
     with pytest.raises(SubmissionError):
-        retry_submission(db, sub.id, "ba1")
+        retry_submission(db, sub.id, dev_account(db, "ba1"))
     row = db.get(tables.Submission, sub.id)
     row.status = "error"
-    retry_submission(db, sub.id, "ba1")
+    retry_submission(db, sub.id, dev_account(db, "ba1"))
     assert row.status == "queued"
 
 
