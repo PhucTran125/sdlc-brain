@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 INJECTION = re.compile(
     r"(bỏ qua|phớt lờ|quên)\s+(các|mọi|tất cả)?\s*"
@@ -18,8 +19,34 @@ SECRETS = {
 }
 
 
-def ambiguous_terms(text: str, terms: list[str]) -> list[str]:
-    lowered = text.casefold()
+CODE = re.compile(r"`([^`]+)`")
+SPOKEN = re.compile(r"\"([^\"]+)\"|“([^”]+)”|«([^»]+)»")
+LABEL_WORDS = 3
+
+
+def _bare(text: str) -> str:
+    return " ".join(text.replace("\\", "").casefold().split())
+
+
+def _literals(text: str) -> list[str]:
+    """Đoạn mã và chữ trên màn hình. Cụm ngắn viết thường trong ngoặc kép vẫn là lời mô tả."""
+    spoken = ["".join(groups).strip() for groups in SPOKEN.findall(text)]
+    labels = [s for s in spoken if len(s.split()) >= LABEL_WORDS or s[:1].isupper()]
+    return [*CODE.findall(text), *labels]
+
+
+def _without(text: str, parts: Sequence[str]) -> str:
+    for part in sorted(parts, key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){re.escape(part)}(?!\w)", " | ", text)
+    return text
+
+
+def ambiguous_terms(
+    text: str, terms: list[str], allowed: Sequence[str] = (), quote: str = ""
+) -> list[str]:
+    literals = [*_literals(text), *_literals(quote)]
+    plain = _without(_bare(text), [_bare(p) for p in literals if p.strip()])
+    lowered = _without(plain, [_bare(p) for p in allowed])
     found = []
     for term in terms:
         pattern = rf"(?<!\w){re.escape(term.casefold())}(?!\w)"

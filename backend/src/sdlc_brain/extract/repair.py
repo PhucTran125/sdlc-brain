@@ -13,7 +13,7 @@ from .batches import CODE_FIELDS, KIND_CLASSES
 from .prompts import GUIDES
 
 KIND_ORDER = ["TERM", "ACT", "ENT", "PROC", "RULE", "Q", "FEAT", "TC"]
-KIND_BY_CRITERION = {"A08": "TC", "A06": "FEAT"}
+KIND_BY_CRITERION = {"A08": "TC"}
 NEW_ITEM_KIND = {"T06": "RULE", "T07": "Q"}
 NEW_ITEM = "(mục mới)"
 

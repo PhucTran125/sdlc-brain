@@ -17,10 +17,10 @@ def _ambiguity_targets(ctx: KbContext) -> list[tuple[str, Claim]]:
 
 
 def r02_ambiguity(ctx: KbContext, cfg: GuardConfig) -> list[Finding]:
-    terms = cfg.ambiguity_terms()
+    terms, allowed = cfg.ambiguity_terms(), cfg.ambiguity_allowed()
     out = []
     for item_id, claim in _ambiguity_targets(ctx):
-        found = ambiguous_terms(claim.text, terms)
+        found = ambiguous_terms(claim.text, terms, allowed, claim.quote)
         if found:
             out.append(
                 finding(
@@ -108,7 +108,7 @@ def a06_rule_covered(ctx: KbContext, cfg: GuardConfig) -> list[Finding]:
     cited = _rule_ids_by_ac(ctx)
     rules: list[Rule] = ctx.rules
     return [
-        finding("A06", "RULE chưa được AC hoặc FEAT nào tham chiếu", item=r.id)
+        finding("A06", "RULE chưa gắn với AC hoặc FEAT nào", item=r.id)
         for r in rules
         if r.id not in cited and r.kind == "business"
     ]

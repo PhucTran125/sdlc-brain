@@ -16,6 +16,26 @@ terms:
   - dễ dàng
   - linh hoạt
   - một số
-  - nhiều
+  - quá nhiều
+  - rất nhiều
+  - khá nhiều
+  - nhiều lần
+  - nhiều phút
+  - nhiều giờ
+  - nhiều ngày
+  - nhiều tuần
+  - nhiều tháng
+  - nhiều năm
   - thường xuyên
   - sớm nhất có thể
+
+# Cụm chứa từ ở trên nhưng có nghĩa rõ, không báo.
+allowed:
+  - khoảng thời gian
+  - khoảng cách
+  - khoảng trắng
+  - khoảng giá trị
+  - nút tạo nhanh
+  - thao tác nhanh
+  - bộ lọc nhanh
+  - xem nhanh

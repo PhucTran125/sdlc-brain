@@ -1,5 +1,6 @@
 from sdlc_brain.core.models import Claim, Feature, Rule
 from sdlc_brain.core.render import render_item
+from sdlc_brain.extract.repair import plan_targets
 from sdlc_brain.guard import run_machine
 
 from .kbfixture import CFG, RULE_QUOTE, clean_context
@@ -32,10 +33,12 @@ def test_technical_rule_needs_no_acceptance():
     assert "A06" not in criteria(ctx)
 
 
-def test_business_rule_still_needs_acceptance():
+def test_business_rule_without_a_feature_is_reported_but_never_blocks():
     ctx = clean_context()
-    add_rule(ctx, "business")
-    assert "A06" in criteria(ctx)
+    rule = add_rule(ctx, "business")
+    found = [f for f in run_machine(ctx, CFG) if f.criterion == "A06"]
+    assert [(f.item, f.severity, f.fix_by) for f in found] == [(rule.id, "warning", "ba")]
+    assert plan_targets(ctx.items, found) == {}
 
 
 def feature(ctx, backlog, acceptance=None):
