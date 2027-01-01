@@ -36,7 +36,7 @@ CRITERIA: dict[str, Criterion] = {
         Criterion("A02", "AC đủ Given, When, Then", "blocker"),
         Criterion("A04", "AC có dữ liệu cụ thể", "warning", "ba"),
         Criterion("A05", "Mỗi FEAT có ít nhất một AC âm", "warning"),
-        Criterion("A06", "Mỗi RULE được ít nhất một AC tham chiếu", "blocker"),
+        Criterion("A06", "RULE nghiệp vụ gắn với AC hoặc FEAT", "warning", "ba"),
         Criterion("A08", "Mỗi AC có ít nhất một TC covers", "blocker"),
         Criterion("A09", "TC covers trỏ tới AC có thật, không mồ côi", "blocker"),
         Criterion("A11", "TC đủ điều kiện đầu, bước, kết quả", "blocker"),

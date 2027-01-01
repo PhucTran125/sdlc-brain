@@ -20,10 +20,16 @@ class GuardConfig(BaseModel):
     disabled: list[str] = []
     ambiguity_file: str | None = None
 
-    def ambiguity_terms(self) -> list[str]:
+    def _ambiguity(self) -> dict[str, list[str]]:
         path = Path(self.ambiguity_file) if self.ambiguity_file else DEFAULT_PATH
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        return [str(t) for t in data["terms"]]
+        data: dict[str, list[str]] = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return data
+
+    def ambiguity_terms(self) -> list[str]:
+        return [str(t) for t in self._ambiguity()["terms"]]
+
+    def ambiguity_allowed(self) -> list[str]:
+        return [str(t) for t in self._ambiguity().get("allowed") or []]
 
 
 def load_guard_config(path: str | Path | None) -> GuardConfig:

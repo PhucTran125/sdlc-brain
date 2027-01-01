@@ -16,7 +16,7 @@ Chạy bộ IT-helpdesk (đã rút gọn) cho 48 lỗi chặn trên 137 mục. B
 
 1. Hàng bảng được ghi dạng `Cột: giá trị` theo hàng tiêu đề; ô trống bị bỏ nhưng các ô còn lại giữ nhãn cột; `\|` ở lại trong một ô.
 2. Hạng 0 là tài liệu quyết định: tên tệp chứa `quyet-dinh`, `decision` hoặc `danh-gia`, hoặc có từ ba nhãn `[Đã chốt]`. Chỉ áp cho md, txt, ghi chú. Hạng 0 thắng mọi nguồn; mâu thuẫn K03 giữa hạng 0 và nguồn khác là cảnh báo "nguồn cũ lệch quyết định", không chặn. Đoạn `[Đề xuất]` hoặc `[Suy luận]` không viết thành quy tắc chắc chắn (prompt extract-v2).
-3. `Rule.kind` là `business` hoặc `technical`. A06 chỉ áp cho `business`.
+3. `Rule.kind` là `business` hoặc `technical`. A06 chỉ áp cho `business`. (Mức độ đổi thành cảnh báo ở ADR-0021.)
 4. `Feature.backlog = true` cho tính năng chỉ được liệt kê: không chặn A01, R11, và gộp thành một cảnh báo A13 (BA cần cung cấp PTYC chi tiết).
 5. Thêm bảng điểm theo chuẩn (`score.md`, `score.json` do `kb run` ghi): Connextra, INVEST, Definition of Ready, Gherkin, ISO 29148, ISO 29119-3 và ISTQB. Đó là chỉ báo máy đo, không thay đáp án chuẩn của BA.
 

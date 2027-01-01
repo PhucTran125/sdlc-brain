@@ -167,7 +167,7 @@ def _ac_metrics(items: list[Item]) -> list[Metric]:
 
 def _rule_metrics(items: list[Item], cfg: GuardConfig) -> list[Metric]:
     rules = _rules(items)
-    terms = cfg.ambiguity_terms()
+    terms, allowed = cfg.ambiguity_terms(), cfg.ambiguity_allowed()
     return [
         _metric(
             "RQ1",
@@ -179,7 +179,10 @@ def _rule_metrics(items: list[Item], cfg: GuardConfig) -> list[Metric]:
             "RQ2",
             "ISO 29148 unambiguous",
             "RULE không dùng từ mơ hồ",
-            _count(rules, lambda r: not ambiguous_terms(r.statement.text, terms)),
+            _count(
+                rules,
+                lambda r: not ambiguous_terms(r.statement.text, terms, allowed, r.statement.quote),
+            ),
         ),
         _metric(
             "RQ3",
