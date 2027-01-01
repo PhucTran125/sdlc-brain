@@ -138,6 +138,8 @@ for (const width of [320, 375]) {
       await expect(admin.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(admin.locator(".animate-pulse")).toHaveCount(0);
       expect(await admin.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
+      const last = await admin.getByRole("banner").getByRole("button").last().boundingBox();
+      expect((last?.x ?? width) + (last?.width ?? 0), `lề phải của menu ở ${path}`).toBeLessThanOrEqual(width - 16);
     }
     for (const name of ["Dự án", "Quản trị"]) {
       const link = admin.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name });
