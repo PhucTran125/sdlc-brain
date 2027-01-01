@@ -8,14 +8,11 @@ Quyết định chính nằm trong [docs/adr](adr/). Kế hoạch từng bước
 C4Context
   Person(ba, "BA / tester", "Đẩy tài liệu thô, trả lời câu hỏi, duyệt MR")
   System(app, "sdlc-brain", "Chuẩn hóa tài liệu thô thành mục KB có nguồn kiểm được")
-  System_Ext(llm, "LLM", "Claude qua API, hoặc model local (Ollama, vLLM)")
+  System_Ext(llm, "Agent của người dùng", "Chạy AI bằng gói của họ (đang làm)")
   System_Ext(git, "Git host", "GitLab hoặc GitHub: kho tri thức, MR/PR")
-  System_Ext(idp, "OAuth của Git host", "Đăng nhập, quyền theo dự án")
   Rel(ba, app, "Upload, xem đối chiếu, trả lời Q", "HTTPS")
-  Rel(app, llm, "Trích xuất, chấm guard", "HTTPS / HTTP nội bộ")
-  Rel(app, git, "Tạo nhánh kb-draft, commit, mở MR/PR", "REST")
-  Rel(ba, git, "Duyệt và merge MR/PR", "HTTPS")
-  Rel(app, idp, "OAuth", "HTTPS")
+  Rel(llm, app, "Nhận việc, gửi kết quả", "MCP")
+  Rel(app, git, "Tạo nhánh, commit, mở và merge MR/PR bằng token của người bấm", "REST")
 ```
 
 ## Mức 2: container
@@ -23,12 +20,11 @@ C4Context
 ```mermaid
 C4Container
   Person(ba, "BA")
-  Container(web, "Web", "Next.js, TypeScript", "Hộp tiếp nhận, đối chiếu song song, báo cáo guard, form Q")
+  Container(web, "Web", "Next.js, TypeScript", "Đăng nhập, tiếp nhận, đối chiếu, duyệt và merge, thành viên, quản trị")
   Container(api, "API", "FastAPI", "Upload, lô, SSE tiến độ, OpenAPI 3.1, lỗi RFC 9457")
   Container(worker, "Worker", "Python", "Chạy pipeline: ingest, trích xuất, guard, vòng sửa, mở MR")
   ContainerDb(db, "PostgreSQL", "Bảng nghiệp vụ + hàng đợi job (SKIP LOCKED)")
   ContainerDb(raw, "Kho file thô", "Thư mục / S3", "Bất biến, sha256")
-  System_Ext(llm, "LLM")
   System_Ext(git, "Git host")
   Rel(ba, web, "HTTPS")
   Rel(web, api, "REST + SSE")
@@ -36,11 +32,14 @@ C4Container
   Rel(api, raw, "Ghi file thô")
   Rel(worker, db, "Lấy job, ghi kết quả")
   Rel(worker, raw, "Đọc file thô")
-  Rel(worker, llm, "Gọi qua lớp provider")
   Rel(worker, git, "Mở MR/PR")
 ```
 
 Triển khai: một máy bằng Docker Compose (`deploy/docker-compose.yml`: postgres, api, worker, web). Không Redis, không broker riêng (ADR-0002).
+
+## Ai được làm gì
+
+Tài khoản, phiên và vai trò theo dự án nằm trong DB của ứng dụng (ADR-0019). `services/access.py` là nơi duy nhất quyết định quyền; mọi API trong dự án đi qua `api/access.py`. Test `test_api_access.py` quét toàn bộ route, nên thêm API mà quên khai quyền thì test lỗi. Thao tác trên Git dùng token của người bấm (ADR-0020), nên phải qua cả quyền trong ứng dụng lẫn quyền trên Git.
 
 ## Mức 3: thành phần trong backend
 
@@ -77,7 +76,7 @@ flowchart LR
     repair[vòng sửa ≤ 3]
   end
   githost[githost: GitLab, GitHub]
-  services[services: ingest, process, submissions, mr]
+  services[services: accounts, access, members, git_access, ingest, process, submissions, mr]
   evalset[evalset: bộ lỗi cài sẵn, kb eval, kb qualify]
   store[store: RawStore]
   db[db + hàng đợi]
@@ -151,6 +150,8 @@ erDiagram
   draft_item ||--o{ source_ref : cites
   run ||--o{ finding : reports
   submission ||--o{ question : asks
-  llm_profile ||--o{ llm_role_binding : bound
-  llm_profile ||--o{ llm_qualification : qualified
+  account ||--o{ project_member : has_role
+  project ||--o{ project_member : includes
+  account ||--o{ git_token : owns
+  git_server ||--o{ project : hosts
 ```

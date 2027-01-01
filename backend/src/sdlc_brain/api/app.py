@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -13,16 +14,23 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
 from ..db.session import get_engine
-from ..llm import build_provider
 from ..logging_setup import configure_logging
-from ..services.llm_status import StatusCache
-from ..services.mr import HostFactory, default_hosts
-from ..services.providers import ProviderFactory, config_factory
-from ..services.qualify import Builder
+from ..services.git_access import HostFactory, default_hosts
+from ..services.providers import ProviderFactory, server_factory
 from ..settings import Settings, get_settings
 from ..store import LocalRawStore, RawStore
 from ..telemetry import configure_tracing
-from . import health, problems, routes_auth, routes_llm, routes_projects, routes_submissions
+from . import (
+    health,
+    problems,
+    routes_accounts,
+    routes_auth,
+    routes_git,
+    routes_members,
+    routes_projects,
+    routes_submissions,
+)
+from .git_turn import SLOTS
 from .ratelimit import Limiter
 
 log = logging.getLogger("sdlc_brain.api")
@@ -36,9 +44,8 @@ def create_app(
     providers: ProviderFactory | None = None,
     hosts: HostFactory | None = None,
     sse_interval: float = 1.0,
-    build: Builder = build_provider,
-    oauth_transport: httpx.BaseTransport | None = None,
     limiter: Limiter | None = None,
+    git_transport: httpx.BaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     if issues := settings.problems():
@@ -50,15 +57,12 @@ def create_app(
     app.state.settings = settings
     app.state.sessions = sessionmaker(bind=db_engine, expire_on_commit=False)
     app.state.store = store or LocalRawStore(settings.raw_store_dir)
-    app.state.providers = providers
-    app.state.build_provider = build
-    app.state.oauth_transport = oauth_transport
-    app.state.limiter = limiter or Limiter()
-    app.state.status_cache = StatusCache()
+    app.state.providers = providers or server_factory(settings)
+    app.state.limiter = limiter if limiter is not None else Limiter()
     app.state.sse_interval = sse_interval
-    app.state.hosts = hosts or default_hosts(settings)
-    if providers is None:
-        app.state.providers = _lazy_factory(settings, db_engine)
+    app.state.git_transport = git_transport
+    app.state.git_slots = threading.BoundedSemaphore(SLOTS)
+    app.state.hosts = hosts or default_hosts(settings, git_transport)
     problems.install(app)
 
     @app.middleware("http")
@@ -71,6 +75,7 @@ def create_app(
         response.headers["x-request-id"] = request_id
         response.headers["x-content-type-options"] = "nosniff"
         response.headers["referrer-policy"] = "no-referrer"
+        response.headers.setdefault("cache-control", "no-store")
         log.info(
             "request",
             extra={
@@ -85,15 +90,9 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(routes_projects.router)
+    app.include_router(routes_members.router)
     app.include_router(routes_auth.router)
-    app.include_router(routes_llm.router)
+    app.include_router(routes_accounts.router)
     app.include_router(routes_submissions.router)
+    app.include_router(routes_git.router)
     return app
-
-
-def _lazy_factory(settings: Settings, engine: Engine) -> ProviderFactory | None:
-    try:
-        return config_factory(settings, engine)
-    except Exception:  # noqa: BLE001
-        log.warning("chưa đọc được cấu hình LLM; ảnh sẽ không được đọc khi upload")
-        return None

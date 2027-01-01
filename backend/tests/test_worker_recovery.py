@@ -11,6 +11,7 @@ from sdlc_brain.db import models as tables
 from sdlc_brain.db import queue
 from sdlc_brain.llm import ConfigError
 from sdlc_brain.llm.fake import FakeProvider
+from sdlc_brain.services.accounts import dev_account
 from sdlc_brain.services.ingest import ingest_raw
 from sdlc_brain.services.providers import Providers
 from sdlc_brain.services.submissions import create_submission
@@ -34,10 +35,12 @@ def sub(db, tmp_path):
         project_id=project.id,
         name="intake.md",
         data=(SAMPLES / "intake.md").read_bytes(),
-        user="ba1",
+        user=dev_account(db, "ba1"),
         max_bytes=1024 * 1024,
     )
-    row = create_submission(db, project_id=project.id, raw_ids=[raw.id], title="Lô", user="ba1")
+    row = create_submission(
+        db, project_id=project.id, raw_ids=[raw.id], title="Lô", user=dev_account(db, "ba1")
+    )
     db.commit()
     return row
 

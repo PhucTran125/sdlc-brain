@@ -4,20 +4,26 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..db import models as tables
-from ..db import queue
-from ..githost import GitHostError
-from ..services.mr import HostFactory, MergeRequestError, sync_review
+from ..githost import GitHost, GitHostError
+from ..services.access import Permission
+from ..services.git_access import HostFactory
+from ..services.git_errors import explain
+from ..services.mr import MergeRequestError, merge, request_opening, sync_review, withdraw
 from ..services.submissions import SubmissionError, retry_submission, submit_answers
-from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, submission_or_404
+from .access import in_submission, permissions_for, require_git_token
+from .auth import find_account, must_change_password
+from .deps import GuardDep, SessionDep, SettingsDep, StoreDep, UserDep, require_ai
+from .git_turn import git_turn
 from .problems import Problem
 from .ratelimit import WriteLimit
 from .schemas import (
@@ -35,11 +41,19 @@ from .schemas import (
 
 router = APIRouter(prefix="/api/submissions", dependencies=[GuardDep, WriteLimit])
 TERMINAL = {"passed", "warned", "needs_ba", "escalated", "error", "mr_opened", "merged"}
+CanView = Annotated[tables.Submission, Depends(in_submission(Permission.VIEW))]
+CanPropose = Annotated[tables.Submission, Depends(in_submission(Permission.PROPOSE))]
+CanApprove = Annotated[tables.Submission, Depends(in_submission(Permission.APPROVE))]
+CanAnswer = Annotated[tables.Submission, Depends(in_submission(Permission.ANSWER))]
 
 
 @router.get("/{submission_id}", response_model=SubmissionOut)
-def get_submission(submission_id: int, session: SessionDep, user: UserDep) -> tables.Submission:
-    return submission_or_404(session, submission_id)
+def get_submission(sub: CanView) -> tables.Submission:
+    return sub
+
+
+def _project_of(session: Session, sub: tables.Submission) -> tables.Project:
+    return session.get_one(tables.Project, sub.project_id)
 
 
 def _raws_with_segments(session: Session, sub_id: int) -> list[RawWithSegments]:
@@ -103,8 +117,7 @@ def _findings(session: Session, sub_id: int, round_no: int) -> list[tables.Findi
 
 
 @router.get("/{submission_id}/compare", response_model=CompareOut)
-def compare(submission_id: int, session: SessionDep, user: UserDep) -> CompareOut:
-    sub = submission_or_404(session, submission_id)
+def compare(sub: CanView, session: SessionDep) -> CompareOut:
     return CompareOut(
         round=sub.round,
         raws=_raws_with_segments(session, sub.id),
@@ -114,34 +127,33 @@ def compare(submission_id: int, session: SessionDep, user: UserDep) -> CompareOu
 
 
 @router.get("/{submission_id}/findings", response_model=list[FindingOut])
-def findings(
-    submission_id: int, session: SessionDep, user: UserDep, round: int | None = None
-) -> list[tables.Finding]:
-    sub = submission_or_404(session, submission_id)
+def findings(sub: CanView, session: SessionDep, round: int | None = None) -> list[tables.Finding]:
     return _findings(session, sub.id, round or sub.round)
 
 
 @router.get("/{submission_id}/questions", response_model=list[QuestionOut])
-def questions(submission_id: int, session: SessionDep, user: UserDep) -> list[tables.Question]:
-    sub = submission_or_404(session, submission_id)
+def questions(sub: CanView, session: SessionDep) -> list[tables.Question]:
     query = select(tables.Question).where(tables.Question.submission_id == sub.id)
     return list(session.execute(query.order_by(tables.Question.id)).scalars())
 
 
 @router.post("/{submission_id}/answers", response_model=SubmissionOut)
 def answer(
-    submission_id: int,
+    sub: CanAnswer,
     body: AnswersIn,
+    request: Request,
     session: SessionDep,
     store: StoreDep,
     settings: SettingsDep,
     user: UserDep,
 ) -> tables.Submission:
+    require_ai(request)
+    require_git_token(session, _project_of(session, sub), user)
     try:
         return submit_answers(
             session,
             store,
-            submission_id=submission_id,
+            submission_id=sub.id,
             answers=body.answers,
             user=user,
             max_bytes=settings.max_upload_bytes,
@@ -151,52 +163,70 @@ def answer(
 
 
 @router.post("/{submission_id}/retry", response_model=SubmissionOut)
-def retry(submission_id: int, session: SessionDep, user: UserDep) -> tables.Submission:
+def retry(
+    sub: CanPropose, request: Request, session: SessionDep, user: UserDep
+) -> tables.Submission:
+    require_ai(request)
+    require_git_token(session, _project_of(session, sub), user)
     try:
-        return retry_submission(session, submission_id, user)
+        return retry_submission(session, sub.id, user)
     except SubmissionError as exc:
         raise Problem(409, str(exc)) from exc
 
 
 @router.post("/{submission_id}/merge-request", status_code=202, response_model=SubmissionOut)
-def request_merge_request(
-    submission_id: int, session: SessionDep, user: UserDep
-) -> tables.Submission:
-    sub = submission_or_404(session, submission_id)
-    project = session.get(tables.Project, sub.project_id)
-    if sub.status not in {"passed", "warned"}:
-        raise Problem(409, f"bài nộp ở trạng thái {sub.status}, chưa mở MR được")
-    if project is None or project.git_host == "none":
-        raise Problem(409, "dự án chưa cấu hình Git host")
-    queue.enqueue(session, "mr", {"submission_id": sub.id})
-    session.add(
-        tables.AuditEvent(
-            actor=user,
-            action="mr.request",
-            subject_type="submission",
-            subject_id=str(sub.id),
-        )
-    )
-    return sub
-
-
-@router.post("/{submission_id}/sync-review", response_model=SubmissionOut)
-def sync(
-    submission_id: int, request: Request, session: SessionDep, user: UserDep
-) -> tables.Submission:
-    sub = submission_or_404(session, submission_id)
-    project = session.get(tables.Project, sub.project_id)
-    hosts: HostFactory = request.app.state.hosts
+def request_merge_request(sub: CanPropose, session: SessionDep, user: UserDep) -> tables.Submission:
+    project = _project_of(session, sub)
+    if project.git_server_id is None:
+        raise Problem(409, "Dự án chưa cấu hình kho Git")
+    require_git_token(session, project, user)
     try:
-        sync_review(session, sub.id, hosts(project) if project else None)
-    except (MergeRequestError, GitHostError) as exc:
+        request_opening(session, sub, user)
+    except MergeRequestError as exc:
         raise Problem(409, str(exc)) from exc
     return sub
 
 
+GitAction = Callable[[Session, int, tables.Account, GitHost | None], tables.Submission | str]
+
+
+def _on_git(
+    action: GitAction, sub: tables.Submission, request: Request, session: Session, user: UserDep
+) -> tables.Submission:
+    project = _project_of(session, sub)
+    require_git_token(session, project, user)
+    hosts: HostFactory = request.app.state.hosts
+    try:
+        with git_turn(request, session):
+            action(session, sub.id, user, hosts(session, project, user))
+    except MergeRequestError as exc:
+        raise Problem(409, str(exc)) from exc
+    except GitHostError as exc:
+        raise Problem(409, explain(exc, "đọc kho")) from exc
+    return sub
+
+
+@router.post("/{submission_id}/merge", response_model=SubmissionOut)
+def merge_into_repo(
+    sub: CanApprove, request: Request, session: SessionDep, user: UserDep
+) -> tables.Submission:
+    return _on_git(merge, sub, request, session, user)
+
+
+@router.post("/{submission_id}/withdraw", response_model=SubmissionOut)
+def withdraw_proposal(
+    sub: CanPropose, request: Request, session: SessionDep, user: UserDep
+) -> tables.Submission:
+    return _on_git(withdraw, sub, request, session, user)
+
+
+@router.post("/{submission_id}/sync-review", response_model=SubmissionOut)
+def sync(sub: CanView, request: Request, session: SessionDep, user: UserDep) -> tables.Submission:
+    return _on_git(sync_review, sub, request, session, user)
+
+
 @router.get("/{submission_id}/report", response_model=dict[str, str])
-def report(submission_id: int, session: SessionDep, user: UserDep) -> dict[str, str]:
-    sub = submission_or_404(session, submission_id)
+def report(sub: CanView, session: SessionDep) -> dict[str, str]:
     lines = [
         f"- {f.criterion} ({f.severity}){' [hạ cấp]' if f.demoted else ''}: {f.message}"
         for f in _findings(session, sub.id, sub.round)
@@ -204,19 +234,22 @@ def report(submission_id: int, session: SessionDep, user: UserDep) -> dict[str, 
     return {"verdict": sub.verdict or "", "markdown": "\n".join(lines)}
 
 
-def _snapshot(sessions: sessionmaker[Session], submission_id: int) -> dict[str, object] | None:
+def _snapshot(request: Request, submission_id: int) -> dict[str, object] | None:
+    sessions: sessionmaker[Session] = request.app.state.sessions
     with sessions() as session:
+        account = find_account(request, session)
         sub = session.get(tables.Submission, submission_id)
-        if sub is None:
+        if account is None or sub is None or must_change_password(request, account):
+            return None
+        if Permission.VIEW not in permissions_for(request, session, account, sub.project_id):
             return None
         return {"status": sub.status, "round": sub.round, "verdict": sub.verdict}
 
 
 async def _stream(request: Request, submission_id: int, interval: float) -> AsyncIterator[str]:
-    sessions: sessionmaker[Session] = request.app.state.sessions
     last: dict[str, object] | None = None
     while not await request.is_disconnected():
-        current = await run_in_threadpool(_snapshot, sessions, submission_id)
+        current = await run_in_threadpool(_snapshot, request, submission_id)
         if current is None:
             return
         if current != last:
@@ -228,13 +261,11 @@ async def _stream(request: Request, submission_id: int, interval: float) -> Asyn
 
 
 @router.get("/{submission_id}/events")
-def events(
-    submission_id: int, request: Request, session: SessionDep, user: UserDep
-) -> StreamingResponse:
-    submission_or_404(session, submission_id)
+def events(sub: CanView, request: Request, session: SessionDep) -> StreamingResponse:
+    session.commit()
     interval: float = request.app.state.sse_interval
     return StreamingResponse(
-        _stream(request, submission_id, interval),
+        _stream(request, sub.id, interval),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any, Literal
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from ..services.access import Permission, Role
 
 
 class FieldError(BaseModel):
@@ -27,8 +29,11 @@ class Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class ProjectIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+class ProjectNameIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class ProjectIn(ProjectNameIn):
     local_only: bool = False
 
 
@@ -36,20 +41,19 @@ class ProjectOut(Out):
     id: int
     name: str
     local_only: bool
-    git_host: str
+    git_server_id: int | None
+    git_server_name: str | None
     git_project: str | None
+    git_base_branch: str
     created_at: dt.datetime
+    permissions: list[Permission]
+    roles: list[Role]
 
 
 class GitIn(BaseModel):
-    git_host: Literal["gitlab", "github", "none"]
+    git_server_id: int | None
     git_project: str | None = Field(default=None, max_length=300)
-
-
-class ProjectGitOut(Out):
-    id: int
-    git_host: str
-    git_project: str | None
+    git_base_branch: str = Field(default="main", max_length=200)
 
 
 class RawOut(Out):
@@ -76,11 +80,15 @@ class SubmissionOut(Out):
     round: int
     verdict: str | None
     mr_url: str | None
+    mr_error: str | None
+    merged_by_name: str | None
+    merged_at: dt.datetime | None
     tokens_in: int
     tokens_out: int
     cost_usd: float
     error: str | None
     created_by: str
+    created_by_name: str
     created_at: dt.datetime
     updated_at: dt.datetime | None
 

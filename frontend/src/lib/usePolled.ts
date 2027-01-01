@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { problemText } from "./api";
+import { ApiError, problemText } from "./api";
 
 export function usePolled<T>(fetcher: () => Promise<T>, intervalMs = 0) {
   const [data, setData] = useState<T | null>(null);
@@ -19,7 +19,10 @@ export function usePolled<T>(fetcher: () => Promise<T>, intervalMs = 0) {
           setError(null);
         }
       } catch (e) {
-        if (alive) setError(problemText(e instanceof Error ? { detail: e.message } : e));
+        const status = e instanceof ApiError ? e.status : 0;
+        if (!alive || status === 401) return;
+        if (status === 404) setData(null);
+        setError(problemText(e instanceof Error ? { detail: e.message } : e));
       }
     };
     const first = setTimeout(() => void run(), 0);

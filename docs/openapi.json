@@ -1,56 +1,137 @@
 {
   "components": {
     "schemas": {
-      "AgentStatusOut": {
+      "AccountIn": {
         "properties": {
-          "error": {
+          "code": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "is_admin": {
+            "default": false,
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "AccountIn",
+        "type": "object"
+      },
+      "AccountOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_admin": {
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "last_login_at": {
             "anyOf": [
               {
+                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Error"
+            "title": "Last Login At"
           },
-          "latency_ms": {
-            "title": "Latency Ms",
-            "type": "integer"
+          "must_change_password": {
+            "readOnly": true,
+            "title": "Must Change Password",
+            "type": "boolean"
           },
-          "model": {
-            "title": "Model",
+          "name": {
+            "title": "Name",
             "type": "string"
           },
-          "profile": {
-            "title": "Profile",
-            "type": "string"
-          },
-          "roles": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Roles",
-            "type": "array"
-          },
-          "state": {
-            "enum": [
-              "connected",
-              "failed"
+          "temp_password_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "State",
-            "type": "string"
+            "title": "Temp Password Until"
           }
         },
         "required": [
-          "profile",
-          "model",
-          "roles",
-          "state",
-          "error",
-          "latency_ms"
+          "id",
+          "code",
+          "name",
+          "is_admin",
+          "is_active",
+          "last_login_at",
+          "temp_password_until",
+          "must_change_password"
         ],
-        "title": "AgentStatusOut",
+        "title": "AccountOut",
+        "type": "object"
+      },
+      "AccountPatch": {
+        "properties": {
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "is_admin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Admin"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "AccountPatch",
         "type": "object"
       },
       "AnswersIn": {
@@ -86,6 +167,29 @@
           "files"
         ],
         "title": "Body_upload_raws_api_projects__project_id__raws_post",
+        "type": "object"
+      },
+      "CandidateOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "title": "CandidateOut",
         "type": "object"
       },
       "CompareOut": {
@@ -288,13 +392,10 @@
       },
       "GitIn": {
         "properties": {
-          "git_host": {
-            "enum": [
-              "gitlab",
-              "github",
-              "none"
-            ],
-            "title": "Git Host",
+          "git_base_branch": {
+            "default": "main",
+            "maxLength": 200,
+            "title": "Git Base Branch",
             "type": "string"
           },
           "git_project": {
@@ -308,146 +409,264 @@
               }
             ],
             "title": "Git Project"
+          },
+          "git_server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Server Id"
           }
         },
         "required": [
-          "git_host"
+          "git_server_id"
         ],
         "title": "GitIn",
         "type": "object"
       },
-      "LlmSettingsOut": {
+      "GitServerIn": {
         "properties": {
-          "can_store_keys": {
-            "title": "Can Store Keys",
-            "type": "boolean"
+          "base_url": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Base Url",
+            "type": "string"
           },
-          "demo_mode": {
-            "title": "Demo Mode",
-            "type": "boolean"
-          },
-          "extractor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Extractor"
-          },
-          "guard_llm": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Guard Llm"
-          },
-          "in_container": {
-            "title": "In Container",
-            "type": "boolean"
-          },
-          "is_admin": {
-            "title": "Is Admin",
-            "type": "boolean"
-          },
-          "light": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Light"
-          },
-          "local_only": {
-            "title": "Local Only",
-            "type": "boolean"
-          },
-          "profiles": {
-            "items": {
-              "$ref": "#/components/schemas/ProfileOut"
-            },
-            "title": "Profiles",
-            "type": "array"
-          },
-          "qualifications": {
-            "items": {
-              "$ref": "#/components/schemas/QualificationOut"
-            },
-            "title": "Qualifications",
-            "type": "array"
-          },
-          "qualify_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Qualify Error"
-          },
-          "qualify_pending": {
-            "title": "Qualify Pending",
-            "type": "boolean"
-          },
-          "source": {
+          "kind": {
             "enum": [
-              "db",
-              "file"
+              "gitlab",
+              "github"
             ],
-            "title": "Source",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
             "type": "string"
           }
         },
         "required": [
-          "source",
-          "demo_mode",
-          "in_container",
-          "can_store_keys",
-          "is_admin",
-          "profiles",
-          "extractor",
-          "guard_llm",
-          "light",
-          "local_only",
-          "qualifications",
-          "qualify_pending",
-          "qualify_error"
+          "kind",
+          "name",
+          "base_url"
         ],
-        "title": "LlmSettingsOut",
+        "title": "GitServerIn",
+        "type": "object"
+      },
+      "GitServerOut": {
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "gitlab",
+              "github"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "base_url"
+        ],
+        "title": "GitServerOut",
+        "type": "object"
+      },
+      "GitTokenIn": {
+        "properties": {
+          "token": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "GitTokenIn",
+        "type": "object"
+      },
+      "GitTokenOut": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_id",
+          "username",
+          "hint",
+          "expires_at",
+          "updated_at"
+        ],
+        "title": "GitTokenOut",
+        "type": "object"
+      },
+      "LoginIn": {
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "password"
+        ],
+        "title": "LoginIn",
         "type": "object"
       },
       "MeOut": {
         "properties": {
+          "ai_mode": {
+            "enum": [
+              "demo",
+              "none"
+            ],
+            "title": "Ai Mode",
+            "type": "string"
+          },
           "auth_mode": {
+            "enum": [
+              "dev",
+              "password"
+            ],
             "title": "Auth Mode",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
             "type": "string"
           },
           "is_admin": {
             "title": "Is Admin",
             "type": "boolean"
           },
-          "user": {
-            "title": "User",
+          "must_change_password": {
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
             "type": "string"
           }
         },
         "required": [
-          "user",
+          "code",
+          "name",
           "is_admin",
-          "auth_mode"
+          "must_change_password",
+          "auth_mode",
+          "ai_mode"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "MemberOut": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_id",
+          "code",
+          "name",
+          "is_active",
+          "roles"
+        ],
+        "title": "MemberOut",
+        "type": "object"
+      },
+      "NewAccountOut": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountOut"
+          },
+          "temporary_password": {
+            "title": "Temporary Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "temporary_password",
+          "account"
+        ],
+        "title": "NewAccountOut",
         "type": "object"
       },
       "NoteIn": {
@@ -470,6 +689,58 @@
           "text"
         ],
         "title": "NoteIn",
+        "type": "object"
+      },
+      "PasswordIn": {
+        "properties": {
+          "current": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Current",
+            "type": "string"
+          },
+          "new": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "New",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current",
+          "new"
+        ],
+        "title": "PasswordIn",
+        "type": "object"
+      },
+      "Permission": {
+        "enum": [
+          "project.view",
+          "kb.propose",
+          "kb.answer",
+          "kb.approve",
+          "members.view",
+          "members.edit",
+          "project.configure"
+        ],
+        "title": "Permission",
+        "type": "string"
+      },
+      "PermissionOut": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Permission"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "PermissionOut",
         "type": "object"
       },
       "ProblemDetails": {
@@ -532,480 +803,6 @@
         "title": "ProblemDetails",
         "type": "object"
       },
-      "ProfileCreate": {
-        "properties": {
-          "adapter": {
-            "enum": [
-              "anthropic",
-              "openai_compatible"
-            ],
-            "title": "Adapter",
-            "type": "string"
-          },
-          "api_key": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Api Key"
-          },
-          "api_key_env": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Api Key Env"
-          },
-          "base_url": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "pattern": "^https?://\\S+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Base Url"
-          },
-          "cache_read_per_mtok": {
-            "default": 0.0,
-            "minimum": 0.0,
-            "title": "Cache Read Per Mtok",
-            "type": "number"
-          },
-          "cache_write_per_mtok": {
-            "default": 0.0,
-            "minimum": 0.0,
-            "title": "Cache Write Per Mtok",
-            "type": "number"
-          },
-          "clear_key": {
-            "default": false,
-            "title": "Clear Key",
-            "type": "boolean"
-          },
-          "context_tokens": {
-            "default": 32768,
-            "maximum": 10000000.0,
-            "minimum": 1024.0,
-            "title": "Context Tokens",
-            "type": "integer"
-          },
-          "data_leaves_premises": {
-            "default": true,
-            "title": "Data Leaves Premises",
-            "type": "boolean"
-          },
-          "input_per_mtok": {
-            "default": 0.0,
-            "minimum": 0.0,
-            "title": "Input Per Mtok",
-            "type": "number"
-          },
-          "max_concurrency": {
-            "default": 2,
-            "maximum": 64.0,
-            "minimum": 1.0,
-            "title": "Max Concurrency",
-            "type": "integer"
-          },
-          "model": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Model",
-            "type": "string"
-          },
-          "name": {
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
-            "title": "Name",
-            "type": "string"
-          },
-          "output_per_mtok": {
-            "default": 0.0,
-            "minimum": 0.0,
-            "title": "Output Per Mtok",
-            "type": "number"
-          },
-          "prompt_cache": {
-            "default": "none",
-            "enum": [
-              "explicit",
-              "automatic_prefix",
-              "none"
-            ],
-            "title": "Prompt Cache",
-            "type": "string"
-          },
-          "refusal_fallback": {
-            "default": false,
-            "title": "Refusal Fallback",
-            "type": "boolean"
-          },
-          "sampling_params": {
-            "default": false,
-            "title": "Sampling Params",
-            "type": "boolean"
-          },
-          "structured_output": {
-            "default": "none",
-            "enum": [
-              "native_schema",
-              "json_mode",
-              "none"
-            ],
-            "title": "Structured Output",
-            "type": "string"
-          },
-          "timeout_s": {
-            "default": 300.0,
-            "maximum": 3600.0,
-            "minimum": 5.0,
-            "title": "Timeout S",
-            "type": "number"
-          },
-          "vision": {
-            "default": false,
-            "title": "Vision",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "adapter",
-          "model",
-          "name"
-        ],
-        "title": "ProfileCreate",
-        "type": "object"
-      },
-      "ProfileIn": {
-        "properties": {
-          "adapter": {
-            "enum": [
-              "anthropic",
-              "openai_compatible"
-            ],
-            "title": "Adapter",
-            "type": "string"
-          },
-          "api_key": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Api Key"
-          },
-          "api_key_env": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Api Key Env"
-          },
-          "base_url": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "pattern": "^https?://\\S+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Base Url"
-          },
-          "cache_read_per_mtok": {
-            "default": 0.0,
-            "minimum": 0.0,
-            "title": "Cache Read Per Mtok",
-            "type": "number"
-          },
-          "cache_write_per_mtok": {
-            "default": 0.0,
-            "minimum": 0.0,
-            "title": "Cache Write Per Mtok",
-            "type": "number"
-          },
-          "clear_key": {
-            "default": false,
-            "title": "Clear Key",
-            "type": "boolean"
-          },
-          "context_tokens": {
-            "default": 32768,
-            "maximum": 10000000.0,
-            "minimum": 1024.0,
-            "title": "Context Tokens",
-            "type": "integer"
-          },
-          "data_leaves_premises": {
-            "default": true,
-            "title": "Data Leaves Premises",
-            "type": "boolean"
-          },
-          "input_per_mtok": {
-            "default": 0.0,
-            "minimum": 0.0,
-            "title": "Input Per Mtok",
-            "type": "number"
-          },
-          "max_concurrency": {
-            "default": 2,
-            "maximum": 64.0,
-            "minimum": 1.0,
-            "title": "Max Concurrency",
-            "type": "integer"
-          },
-          "model": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Model",
-            "type": "string"
-          },
-          "output_per_mtok": {
-            "default": 0.0,
-            "minimum": 0.0,
-            "title": "Output Per Mtok",
-            "type": "number"
-          },
-          "prompt_cache": {
-            "default": "none",
-            "enum": [
-              "explicit",
-              "automatic_prefix",
-              "none"
-            ],
-            "title": "Prompt Cache",
-            "type": "string"
-          },
-          "refusal_fallback": {
-            "default": false,
-            "title": "Refusal Fallback",
-            "type": "boolean"
-          },
-          "sampling_params": {
-            "default": false,
-            "title": "Sampling Params",
-            "type": "boolean"
-          },
-          "structured_output": {
-            "default": "none",
-            "enum": [
-              "native_schema",
-              "json_mode",
-              "none"
-            ],
-            "title": "Structured Output",
-            "type": "string"
-          },
-          "timeout_s": {
-            "default": 300.0,
-            "maximum": 3600.0,
-            "minimum": 5.0,
-            "title": "Timeout S",
-            "type": "number"
-          },
-          "vision": {
-            "default": false,
-            "title": "Vision",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "adapter",
-          "model"
-        ],
-        "title": "ProfileIn",
-        "type": "object"
-      },
-      "ProfileOut": {
-        "properties": {
-          "adapter": {
-            "title": "Adapter",
-            "type": "string"
-          },
-          "api_key_env": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Api Key Env"
-          },
-          "base_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Base Url"
-          },
-          "cache_read_per_mtok": {
-            "title": "Cache Read Per Mtok",
-            "type": "number"
-          },
-          "cache_write_per_mtok": {
-            "title": "Cache Write Per Mtok",
-            "type": "number"
-          },
-          "context_tokens": {
-            "title": "Context Tokens",
-            "type": "integer"
-          },
-          "data_leaves_premises": {
-            "title": "Data Leaves Premises",
-            "type": "boolean"
-          },
-          "input_per_mtok": {
-            "title": "Input Per Mtok",
-            "type": "number"
-          },
-          "key": {
-            "enum": [
-              "stored",
-              "env",
-              "none"
-            ],
-            "title": "Key",
-            "type": "string"
-          },
-          "key_hint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Key Hint"
-          },
-          "max_concurrency": {
-            "title": "Max Concurrency",
-            "type": "integer"
-          },
-          "model": {
-            "title": "Model",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "output_per_mtok": {
-            "title": "Output Per Mtok",
-            "type": "number"
-          },
-          "prompt_cache": {
-            "title": "Prompt Cache",
-            "type": "string"
-          },
-          "refusal_fallback": {
-            "title": "Refusal Fallback",
-            "type": "boolean"
-          },
-          "sampling_params": {
-            "title": "Sampling Params",
-            "type": "boolean"
-          },
-          "structured_output": {
-            "title": "Structured Output",
-            "type": "string"
-          },
-          "timeout_s": {
-            "title": "Timeout S",
-            "type": "number"
-          },
-          "vision": {
-            "title": "Vision",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "adapter",
-          "model",
-          "base_url",
-          "key",
-          "key_hint",
-          "api_key_env",
-          "data_leaves_premises",
-          "refusal_fallback",
-          "structured_output",
-          "prompt_cache",
-          "context_tokens",
-          "vision",
-          "sampling_params",
-          "max_concurrency",
-          "timeout_s",
-          "input_per_mtok",
-          "output_per_mtok",
-          "cache_read_per_mtok",
-          "cache_write_per_mtok"
-        ],
-        "title": "ProfileOut",
-        "type": "object"
-      },
-      "ProjectGitOut": {
-        "properties": {
-          "git_host": {
-            "title": "Git Host",
-            "type": "string"
-          },
-          "git_project": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Git Project"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "git_host",
-          "git_project"
-        ],
-        "title": "ProjectGitOut",
-        "type": "object"
-      },
       "ProjectIn": {
         "properties": {
           "local_only": {
@@ -1026,6 +823,21 @@
         "title": "ProjectIn",
         "type": "object"
       },
+      "ProjectNameIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProjectNameIn",
+        "type": "object"
+      },
       "ProjectOut": {
         "properties": {
           "created_at": {
@@ -1033,8 +845,8 @@
             "title": "Created At",
             "type": "string"
           },
-          "git_host": {
-            "title": "Git Host",
+          "git_base_branch": {
+            "title": "Git Base Branch",
             "type": "string"
           },
           "git_project": {
@@ -1048,6 +860,28 @@
             ],
             "title": "Git Project"
           },
+          "git_server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Server Id"
+          },
+          "git_server_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Server Name"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1059,57 +893,35 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "title": "Roles",
+            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
           "local_only",
-          "git_host",
+          "git_server_id",
+          "git_server_name",
           "git_project",
-          "created_at"
+          "git_base_branch",
+          "created_at",
+          "permissions",
+          "roles"
         ],
         "title": "ProjectOut",
-        "type": "object"
-      },
-      "QualificationOut": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "profile": {
-            "title": "Profile",
-            "type": "string"
-          },
-          "prompt_version": {
-            "title": "Prompt Version",
-            "type": "string"
-          },
-          "results": {
-            "additionalProperties": true,
-            "title": "Results",
-            "type": "object"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "state": {
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "profile",
-          "role",
-          "prompt_version",
-          "state",
-          "results",
-          "at"
-        ],
-        "title": "QualificationOut",
         "type": "object"
       },
       "QuestionOut": {
@@ -1269,49 +1081,96 @@
         "title": "RawWithSegments",
         "type": "object"
       },
-      "RolesIn": {
+      "Role": {
+        "enum": [
+          "viewer",
+          "ba",
+          "tester",
+          "dev",
+          "dev_leader",
+          "tech_lead",
+          "pm",
+          "project_admin"
+        ],
+        "title": "Role",
+        "type": "string"
+      },
+      "RoleGuideOut": {
         "properties": {
-          "extractor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Extractor"
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionOut"
+            },
+            "title": "Permissions",
+            "type": "array"
           },
-          "guard_llm": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Guard Llm"
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleOut"
+            },
+            "title": "Roles",
+            "type": "array"
           },
-          "light": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Light"
-          },
-          "local_only": {
-            "default": false,
-            "title": "Local Only",
-            "type": "boolean"
+          "system_admin": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "title": "System Admin",
+            "type": "array"
           }
         },
         "required": [
-          "extractor"
+          "roles",
+          "permissions",
+          "system_admin"
+        ],
+        "title": "RoleGuideOut",
+        "type": "object"
+      },
+      "RoleOut": {
+        "properties": {
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "hint",
+          "permissions"
+        ],
+        "title": "RoleOut",
+        "type": "object"
+      },
+      "RolesIn": {
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
         ],
         "title": "RolesIn",
         "type": "object"
@@ -1385,27 +1244,6 @@
         "title": "SourceOut",
         "type": "object"
       },
-      "StatusOut": {
-        "properties": {
-          "agents": {
-            "items": {
-              "$ref": "#/components/schemas/AgentStatusOut"
-            },
-            "title": "Agents",
-            "type": "array"
-          },
-          "demo_mode": {
-            "title": "Demo Mode",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "demo_mode",
-          "agents"
-        ],
-        "title": "StatusOut",
-        "type": "object"
-      },
       "SubmissionIn": {
         "properties": {
           "raw_ids": {
@@ -1445,6 +1283,10 @@
             "title": "Created By",
             "type": "string"
           },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
           "error": {
             "anyOf": [
               {
@@ -1459,6 +1301,40 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "merged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged At"
+          },
+          "merged_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged By Name"
+          },
+          "mr_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mr Error"
           },
           "mr_url": {
             "anyOf": [
@@ -1527,69 +1403,32 @@
           "round",
           "verdict",
           "mr_url",
+          "mr_error",
+          "merged_by_name",
+          "merged_at",
           "tokens_in",
           "tokens_out",
           "cost_usd",
           "error",
           "created_by",
+          "created_by_name",
           "created_at",
           "updated_at"
         ],
         "title": "SubmissionOut",
         "type": "object"
       },
-      "TestOut": {
+      "TemporaryPasswordOut": {
         "properties": {
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "latency_ms": {
-            "title": "Latency Ms",
-            "type": "integer"
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "ok": {
-            "title": "Ok",
-            "type": "boolean"
-          },
-          "structured_ok": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Structured Ok"
+          "temporary_password": {
+            "title": "Temporary Password",
+            "type": "string"
           }
         },
         "required": [
-          "ok",
-          "latency_ms",
-          "structured_ok",
-          "model",
-          "error"
+          "temporary_password"
         ],
-        "title": "TestOut",
+        "title": "TemporaryPasswordOut",
         "type": "object"
       }
     }
@@ -1600,36 +1439,20 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/auth/callback": {
+    "/api/accounts": {
       "get": {
-        "operationId": "callback_api_auth_callback_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "code",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Code",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "state",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "State",
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "list_accounts_api_accounts_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountOut"
+                  },
+                  "title": "Response List Accounts Api Accounts Get",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -1735,17 +1558,423 @@
             "description": "Chưa sẵn sàng"
           }
         },
-        "summary": "Callback"
+        "summary": "List Accounts"
+      },
+      "post": {
+        "operationId": "create_account_api_accounts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Create Account"
       }
     },
-    "/api/auth/login": {
-      "get": {
-        "operationId": "login_api_auth_login_get",
+    "/api/accounts/{account_id}": {
+      "patch": {
+        "operationId": "update_account_api_accounts__account_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountPatch"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Update Account"
+      }
+    },
+    "/api/accounts/{account_id}/reset-password": {
+      "post": {
+        "operationId": "reset_password_api_accounts__account_id__reset_password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryPasswordOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Reset Password"
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -2083,250 +2312,255 @@
         "summary": "Me"
       }
     },
-    "/api/llm": {
-      "get": {
-        "operationId": "read_settings_api_llm_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LlmSettingsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Yêu cầu không hợp lệ"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa đăng nhập"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không có quyền"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không tìm thấy"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Xung đột trạng thái"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu quá lớn"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu không hợp lệ"
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Quá nhiều yêu cầu"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Lỗi máy chủ"
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa sẵn sàng"
-          }
-        },
-        "summary": "Read Settings"
-      }
-    },
-    "/api/llm/import": {
+    "/api/auth/password": {
       "post": {
-        "operationId": "import_from_file_api_llm_import_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LlmSettingsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Yêu cầu không hợp lệ"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa đăng nhập"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không có quyền"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không tìm thấy"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Xung đột trạng thái"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu quá lớn"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu không hợp lệ"
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Quá nhiều yêu cầu"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Lỗi máy chủ"
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa sẵn sàng"
-          }
-        },
-        "summary": "Import From File"
-      }
-    },
-    "/api/llm/profiles": {
-      "post": {
-        "operationId": "create_profile_api_llm_profiles_post",
+        "operationId": "change_password_api_auth_password_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProfileCreate"
+                "$ref": "#/components/schemas/PasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Change Password"
+      }
+    },
+    "/api/git-servers": {
+      "get": {
+        "operationId": "list_servers_api_git_servers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GitServerOut"
+                  },
+                  "title": "Response List Servers Api Git Servers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "List Servers"
+      },
+      "post": {
+        "operationId": "add_server_api_git_servers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitServerIn"
               }
             }
           },
@@ -2337,7 +2571,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileOut"
+                  "$ref": "#/components/schemas/GitServerOut"
                 }
               }
             },
@@ -2444,20 +2678,20 @@
             "description": "Chưa sẵn sàng"
           }
         },
-        "summary": "Create Profile"
+        "summary": "Add Server"
       }
     },
-    "/api/llm/profiles/{name}": {
+    "/api/git-servers/{server_id}": {
       "delete": {
-        "operationId": "delete_profile_api_llm_profiles__name__delete",
+        "operationId": "remove_server_api_git_servers__server_id__delete",
         "parameters": [
           {
             "in": "path",
-            "name": "name",
+            "name": "server_id",
             "required": true,
             "schema": {
-              "title": "Name",
-              "type": "string"
+              "title": "Server Id",
+              "type": "integer"
             }
           }
         ],
@@ -2566,18 +2800,262 @@
             "description": "Chưa sẵn sàng"
           }
         },
-        "summary": "Delete Profile"
+        "summary": "Remove Server"
+      }
+    },
+    "/api/me/git-tokens": {
+      "get": {
+        "operationId": "my_tokens_api_me_git_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GitTokenOut"
+                  },
+                  "title": "Response My Tokens Api Me Git Tokens Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "My Tokens"
+      }
+    },
+    "/api/me/git-tokens/{server_id}": {
+      "delete": {
+        "operationId": "remove_my_token_api_me_git_tokens__server_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "title": "Server Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Remove My Token"
       },
       "put": {
-        "operationId": "update_profile_api_llm_profiles__name__put",
+        "operationId": "save_my_token_api_me_git_tokens__server_id__put",
         "parameters": [
           {
             "in": "path",
-            "name": "name",
+            "name": "server_id",
             "required": true,
             "schema": {
-              "title": "Name",
-              "type": "string"
+              "title": "Server Id",
+              "type": "integer"
             }
           }
         ],
@@ -2585,7 +3063,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProfileIn"
+                "$ref": "#/components/schemas/GitTokenIn"
               }
             }
           },
@@ -2596,7 +3074,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileOut"
+                  "$ref": "#/components/schemas/GitTokenOut"
                 }
               }
             },
@@ -2703,500 +3181,7 @@
             "description": "Chưa sẵn sàng"
           }
         },
-        "summary": "Update Profile"
-      }
-    },
-    "/api/llm/profiles/{name}/test": {
-      "post": {
-        "operationId": "test_profile_api_llm_profiles__name__test_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TestOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Yêu cầu không hợp lệ"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa đăng nhập"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không có quyền"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không tìm thấy"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Xung đột trạng thái"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu quá lớn"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu không hợp lệ"
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Quá nhiều yêu cầu"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Lỗi máy chủ"
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa sẵn sàng"
-          }
-        },
-        "summary": "Test Profile"
-      }
-    },
-    "/api/llm/qualify": {
-      "post": {
-        "operationId": "qualify_api_llm_qualify_post",
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LlmSettingsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Yêu cầu không hợp lệ"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa đăng nhập"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không có quyền"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không tìm thấy"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Xung đột trạng thái"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu quá lớn"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu không hợp lệ"
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Quá nhiều yêu cầu"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Lỗi máy chủ"
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa sẵn sàng"
-          }
-        },
-        "summary": "Qualify"
-      }
-    },
-    "/api/llm/roles": {
-      "put": {
-        "operationId": "set_roles_api_llm_roles_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RolesIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LlmSettingsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Yêu cầu không hợp lệ"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa đăng nhập"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không có quyền"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không tìm thấy"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Xung đột trạng thái"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu quá lớn"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu không hợp lệ"
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Quá nhiều yêu cầu"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Lỗi máy chủ"
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa sẵn sàng"
-          }
-        },
-        "summary": "Set Roles"
-      }
-    },
-    "/api/llm/status": {
-      "get": {
-        "operationId": "read_status_api_llm_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatusOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Yêu cầu không hợp lệ"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa đăng nhập"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không có quyền"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Không tìm thấy"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Xung đột trạng thái"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu quá lớn"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Dữ liệu không hợp lệ"
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Quá nhiều yêu cầu"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Lỗi máy chủ"
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Chưa sẵn sàng"
-          }
-        },
-        "summary": "Read Status"
+        "summary": "Save My Token"
       }
     },
     "/api/projects": {
@@ -3574,6 +3559,287 @@
           }
         },
         "summary": "Read Project"
+      },
+      "put": {
+        "operationId": "rename_project_api_projects__project_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectNameIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Rename Project"
+      }
+    },
+    "/api/projects/{project_id}/candidates": {
+      "get": {
+        "operationId": "candidates_api_projects__project_id__candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateOut"
+                  },
+                  "title": "Response Candidates Api Projects  Project Id  Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Candidates"
       }
     },
     "/api/projects/{project_id}/git": {
@@ -3605,7 +3871,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectGitOut"
+                  "$ref": "#/components/schemas/ProjectOut"
                 }
               }
             },
@@ -3713,6 +3979,416 @@
           }
         },
         "summary": "Set Git"
+      }
+    },
+    "/api/projects/{project_id}/members": {
+      "get": {
+        "operationId": "list_members_api_projects__project_id__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemberOut"
+                  },
+                  "title": "Response List Members Api Projects  Project Id  Members Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "List Members"
+      }
+    },
+    "/api/projects/{project_id}/members/{account_id}": {
+      "delete": {
+        "operationId": "remove_member_api_projects__project_id__members__account_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Remove Member"
+      },
+      "put": {
+        "operationId": "set_member_api_projects__project_id__members__account_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Set Member"
       }
     },
     "/api/projects/{project_id}/notes": {
@@ -4398,6 +5074,124 @@
         "summary": "New Submission"
       }
     },
+    "/api/roles": {
+      "get": {
+        "operationId": "role_guide_api_roles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleGuideOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Role Guide"
+      }
+    },
     "/api/submissions/{submission_id}": {
       "get": {
         "operationId": "get_submission_api_submissions__submission_id__get",
@@ -5071,6 +5865,135 @@
         "summary": "Findings"
       }
     },
+    "/api/submissions/{submission_id}/merge": {
+      "post": {
+        "operationId": "merge_into_repo_api_submissions__submission_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {
+              "title": "Submission Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Merge Into Repo"
+      }
+    },
     "/api/submissions/{submission_id}/merge-request": {
       "post": {
         "operationId": "request_merge_request_api_submissions__submission_id__merge_request_post",
@@ -5722,6 +6645,135 @@
           }
         },
         "summary": "Sync"
+      }
+    },
+    "/api/submissions/{submission_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_proposal_api_submissions__submission_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {
+              "title": "Submission Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Yêu cầu không hợp lệ"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không có quyền"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Không tìm thấy"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Xung đột trạng thái"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu quá lớn"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Dữ liệu không hợp lệ"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Quá nhiều yêu cầu"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Lỗi máy chủ"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Chưa sẵn sàng"
+          }
+        },
+        "summary": "Withdraw Proposal"
       }
     },
     "/healthz": {

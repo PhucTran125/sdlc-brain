@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .schemas import FieldError, ProblemDetails
@@ -98,6 +99,10 @@ def install(app: FastAPI) -> None:
             {"field": ".".join(map(str, e["loc"])), "message": e["msg"]} for e in exc.errors()
         ]
         return body(request, 422, "Dữ liệu gửi lên không hợp lệ", errors=errors)
+
+    @app.exception_handler(DataError)
+    async def on_bad_data(request: Request, exc: DataError) -> JSONResponse:
+        return body(request, 422, "Dữ liệu gửi lên không hợp lệ")
 
     @app.exception_handler(Exception)
     async def on_error(request: Request, exc: Exception) -> JSONResponse:

@@ -7,6 +7,7 @@ from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -18,7 +19,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 Json = JSON().with_variant(JSONB(), "postgresql")
 
@@ -27,21 +28,92 @@ class Base(DeclarativeBase):
     pass
 
 
+def account_column() -> Mapped[int | None]:
+    return mapped_column(ForeignKey("account.id"), nullable=True)
+
+
 def now_column() -> Mapped[dt.datetime]:
     return mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Account(Base):
+    __tablename__ = "account"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(50))
+    code_key: Mapped[str] = mapped_column(String(150), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    search_key: Mapped[str] = mapped_column(String(800))
+    password_hash: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    temp_password_until: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_login_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[dt.datetime] = now_column()
+
+
+class AuthSession(Base):
+    __tablename__ = "auth_session"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[dt.datetime] = now_column()
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+
+
+class GitServer(Base):
+    __tablename__ = "git_server"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(100))
+    base_url: Mapped[str] = mapped_column(String(300), unique=True)
+
+
+class GitToken(Base):
+    __tablename__ = "git_token"
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("git_server.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_sealed: Mapped[str] = mapped_column(Text)
+    hint: Mapped[str] = mapped_column(String(20))
+    username: Mapped[str] = mapped_column(String(200))
+    expires_at: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    updated_at: Mapped[dt.datetime] = now_column()
 
 
 class Project(Base):
     __tablename__ = "project"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
-    git_host: Mapped[str] = mapped_column(String(20), default="none")
+    git_server_id: Mapped[int | None] = mapped_column(ForeignKey("git_server.id"), nullable=True)
     git_project: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    git_base_branch: Mapped[str] = mapped_column(String(200), default="main")
     kb_path: Mapped[str] = mapped_column(String(200), default="kb")
     template_version: Mapped[str] = mapped_column(String(40), default="t1")
     checklist_version: Mapped[str] = mapped_column(String(40), default="gate0-v1")
     local_only: Mapped[bool] = mapped_column(Boolean, default=False)
     next_segment: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[dt.datetime] = now_column()
+    git_server: Mapped[GitServer | None] = relationship(lazy="selectin")
+
+
+class ProjectMember(Base):
+    __tablename__ = "project_member"
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), primary_key=True
+    )
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    role: Mapped[str] = mapped_column(String(20), primary_key=True)
+    added_by_id: Mapped[int | None] = account_column()
     created_at: Mapped[dt.datetime] = now_column()
 
 
@@ -57,6 +129,7 @@ class RawItem(Base):
     size: Mapped[int] = mapped_column(BigInteger)
     source_rank: Mapped[int] = mapped_column(Integer, default=3)
     uploaded_by: Mapped[str] = mapped_column(String(200))
+    uploaded_by_id: Mapped[int | None] = account_column()
     parse_status: Mapped[str] = mapped_column(String(20), default="pending")
     parse_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[dt.datetime] = now_column()
@@ -86,7 +159,12 @@ class Submission(Base):
     branch: Mapped[str | None] = mapped_column(String(200), nullable=True)
     mr_iid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     mr_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    mr_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    mr_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    merged_by_id: Mapped[int | None] = account_column()
+    merged_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(String(200))
+    created_by_id: Mapped[int | None] = account_column()
     tokens_in: Mapped[int] = mapped_column(BigInteger, default=0)
     tokens_out: Mapped[int] = mapped_column(BigInteger, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
@@ -95,6 +173,20 @@ class Submission(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+    creator: Mapped[Account | None] = relationship(
+        foreign_keys="Submission.created_by_id", lazy="selectin"
+    )
+    merger: Mapped[Account | None] = relationship(
+        foreign_keys="Submission.merged_by_id", lazy="selectin"
+    )
+
+    @property
+    def created_by_name(self) -> str:
+        return self.creator.name if self.creator else self.created_by
+
+    @property
+    def merged_by_name(self) -> str | None:
+        return self.merger.name if self.merger else None
 
 
 class SubmissionRaw(Base):
@@ -206,6 +298,7 @@ class AuditEvent(Base):
     __tablename__ = "audit_event"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     actor: Mapped[str] = mapped_column(String(200))
+    actor_id: Mapped[int | None] = account_column()
     action: Mapped[str] = mapped_column(String(50))
     subject_type: Mapped[str] = mapped_column(String(30))
     subject_id: Mapped[str] = mapped_column(String(50))
@@ -223,46 +316,3 @@ class LlmQualification(Base):
     results: Mapped[dict[str, Any]] = mapped_column(Json)
     state: Mapped[str] = mapped_column(String(10), default="shadow")
     at: Mapped[dt.datetime] = now_column()
-
-
-class LlmProfileRow(Base):
-    __tablename__ = "llm_profile"
-    name: Mapped[str] = mapped_column(String(100), primary_key=True)
-    adapter: Mapped[str] = mapped_column(String(30))
-    model: Mapped[str] = mapped_column(String(200))
-    base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    api_key_sealed: Mapped[str | None] = mapped_column(Text, nullable=True)
-    key_hint: Mapped[str | None] = mapped_column(String(20), nullable=True)
-    api_key_env: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    data_leaves_premises: Mapped[bool] = mapped_column(Boolean, default=True)
-    refusal_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
-    structured_output: Mapped[str] = mapped_column(String(20), default="none")
-    prompt_cache: Mapped[str] = mapped_column(String(20), default="none")
-    context_tokens: Mapped[int] = mapped_column(Integer, default=32768)
-    vision: Mapped[bool] = mapped_column(Boolean, default=False)
-    sampling_params: Mapped[bool] = mapped_column(Boolean, default=False)
-    max_concurrency: Mapped[int] = mapped_column(Integer, default=2)
-    timeout_s: Mapped[float] = mapped_column(Float, default=300.0)
-    input_per_mtok: Mapped[float] = mapped_column(Float, default=0.0)
-    output_per_mtok: Mapped[float] = mapped_column(Float, default=0.0)
-    cache_read_per_mtok: Mapped[float] = mapped_column(Float, default=0.0)
-    cache_write_per_mtok: Mapped[float] = mapped_column(Float, default=0.0)
-    updated_at: Mapped[dt.datetime] = now_column()
-
-
-class LlmSetting(Base):
-    __tablename__ = "llm_setting"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    extractor: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    guard_llm: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    light: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    local_only: Mapped[bool] = mapped_column(Boolean, default=False)
-    updated_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    updated_at: Mapped[dt.datetime] = now_column()
-
-
-class LlmCache(Base):
-    __tablename__ = "llm_cache"
-    key: Mapped[str] = mapped_column(String(64), primary_key=True)
-    response: Mapped[dict[str, Any]] = mapped_column(Json)
-    created_at: Mapped[dt.datetime] = now_column()

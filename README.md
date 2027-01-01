@@ -52,35 +52,29 @@ cd frontend && npm run dev                          # cổng 3000
 
 Mở http://localhost:3000, tạo dự án, kéo thả `samples/synthetic/intake.md`, bấm "Chuẩn hóa". Kết quả là phản hồi ghi sẵn, không phải chất lượng model.
 
-### Dùng AI của bạn
+### Chuẩn hóa tài liệu thật
 
-Mở **Cài đặt AI** (http://localhost:3000/settings/llm) → **Thêm AI của tôi** → chọn nguồn:
+Máy chủ không giữ khóa AI nào và không có AI dùng chung: mỗi người dùng AI của mình. Cách chạy bằng agent của từng người đang được làm; trong lúc chờ, web chỉ chuẩn hóa được ở chế độ demo.
 
-| Nguồn | Cần nhập |
-|---|---|
-| Claude (trả phí) | Tên model (có gợi ý), khóa API từ console.anthropic.com |
-| OpenAI / Codex (trả phí) | Tên model chat trong tài khoản, khóa API từ platform.openai.com |
-| Ollama (máy bạn) | Cài Ollama, `ollama pull <model>`, nhập đúng tên model. Không cần khóa |
-| LM Studio (máy bạn) | Tải model, bật Start Server ở mục Developer, nhập tên model. Không cần khóa |
-| Khác (vLLM, gateway) | Địa chỉ máy chủ kết thúc `/v1`, tên model, khóa nếu có |
+Muốn chạy ngay trên máy mình thì dùng dòng lệnh với AI của bạn: sửa `config/llm.yaml`, đặt khóa bằng biến môi trường, rồi
 
-Địa chỉ máy chủ được điền sẵn; khi app chạy trong Docker/OrbStack, form tự dùng `host.docker.internal` thay cho `localhost` để gọi AI trên máy bạn (nếu Ollama không nhận kết nối từ container, chạy Ollama với `OLLAMA_HOST=0.0.0.0`). Bấm **Lưu và kết nối**: thanh trạng thái ở đầu mọi trang luôn hiện: xanh "Đã kết nối: <model>" khi agent (extractor, guard) trả lời, đỏ "Mất kết nối agent ..." kèm lỗi khi không gọi được, vàng khi chạy demo hoặc chưa gán agent. Thanh tự kiểm tra lại mỗi 30 giây bằng `GET /api/llm/status` (gọi nhẹ `/models`, không tốn token). Muốn lưu khóa API trong app cần đặt `KB_SECRET_KEY` (≥ 32 ký tự); không thì dùng tên biến môi trường trong Tùy chọn nâng cao. Phần nâng cao (khả năng model, đơn giá) đã tự điền theo nguồn.
+```bash
+cd backend && uv run kb run <file...> --out ../out
+```
 
-Rồi tắt chế độ demo: xóa dòng `KB_DEMO_REPLAY` trong `backend/.env`, hoặc đặt `KB_DEMO_REPLAY=` (rỗng) trong `deploy/.env`, khởi động lại api và worker.
+### Đăng nhập, dự án và kho Git
 
-Cách dùng tệp thay cho giao diện: sao chép `config/llm.yaml` ra thư mục riêng (Docker: đặt `KB_CONFIG_DIR`), sửa mục `roles` trỏ `extractor` và `guard_llm` tới profile mình muốn.
+Chế độ mặc định `dev` không cần đăng nhập, chỉ để thử trên máy mình. Dùng thật thì làm theo mục Production trong [docs/ops.md](docs/ops.md), rồi:
 
-Guard LLM chỉ chặn sau khi model qua thẩm định (nút **Chạy thẩm định** trên trang Cài đặt AI, hoặc `cd backend && uv run kb qualify`). Trước đó phát hiện của nó chỉ là cảnh báo.
+1. **Quản trị hệ thống** tạo tài khoản, thêm máy chủ Git (trang Quản trị) và tạo dự án.
+2. Thêm thành viên và vai trò cho dự án. Ai không phải thành viên thì không thấy dự án.
+3. **Quản trị dự án** chọn máy chủ Git, kho và nhánh gốc. Kho phải có sẵn ít nhất một commit. Mỗi dự án một kho riêng.
+4. **Mỗi người** nhập token Git của mình ở trang Tài khoản của tôi. Mở MR và merge chạy bằng token của người bấm.
+5. Lô đạt thì bấm "Mở MR đề xuất". BA, Tech lead hoặc Dev leader bấm "Duyệt và merge".
 
-### Mở MR vào kho tri thức GitHub
+### Chạy thử với tài liệu thật
 
-1. Tạo một kho GitHub riêng cho tri thức, có nhánh `main` (đã có ít nhất một commit).
-2. Tạo fine-grained token chỉ cho kho đó, quyền Contents và Pull requests: Read and write. Đặt `KB_GIT_TOKEN` (và `KB_GIT_BASE_BRANCH` nếu nhánh gốc không phải `main`) vào `backend/.env` hoặc `deploy/.env`; khởi động lại.
-3. Trong dự án trên web, mục "Kho tri thức trên Git": chọn GitHub, nhập `chu-so-huu/ten-kho`, Lưu. Sau khi bài nộp đạt, bấm mở MR.
-
-### Chạy thử với bộ IT-helpdesk thật
-
-Bộ này chỉ giữ cục bộ trong `samples/real/it-helpdesk/` (không commit). Tạo dự án mới, kéo thả 5 tệp `.md`/`.yaml` (và các ảnh trong `images/` nếu profile `extractor` có `vision: true`), bấm "Chuẩn hóa". Mong đợi: guard bắt 5 mâu thuẫn ghi trong `samples/real/it-helpdesk/README.md`. Điều này chỉ đúng nếu model thật làm được; chưa đo. Ngân sách mỗi bài nộp mặc định 5 USD (`KB_BUDGET_USD_PER_SUBMISSION`).
+Tài liệu nội bộ chỉ giữ cục bộ trong `samples/real/` (không commit). Chạy bằng `kb run` như trên; ngân sách mỗi lần mặc định 5 USD.
 
 ## Phát triển
 
@@ -112,10 +106,10 @@ Chạy không cần DB: `cd backend && uv run kb run ../samples/synthetic/intake
 | `.../guard` | Guard máy (tiêu chí là dữ liệu) và guard LLM, verdict, báo cáo |
 | `.../ingest`, `store` | Đọc md/txt/docx/pdf/JSON/YAML/OpenAPI/ảnh, kiểm upload, kho file thô bất biến |
 | `.../services`, `worker`, `api` | Xử lý bài nộp, hàng đợi Postgres, API FastAPI (OpenAPI 3.1, lỗi RFC 9457) |
-| `.../githost` | GitLab và GitHub, chỉ ghi trong `kb/` |
+| `.../githost` | GitLab và GitHub, chỉ ghi trong `kb/`, dùng token của người bấm |
 | `.../evalset` | Bộ lỗi cài sẵn, `kb eval`, thẩm định model |
-| `frontend/` | Next.js (TypeScript strict): tiếp nhận, đối chiếu hai bên, báo cáo guard, trả lời Q, MR |
-| `config/` | `llm.yaml` (profile và vai trò), `guard.yaml` |
+| `frontend/` | Next.js (TypeScript strict): tiếp nhận, đối chiếu hai bên, báo cáo guard, trả lời Q, MR và merge, thành viên, quản trị |
+| `config/` | `llm.yaml` (cho lệnh `kb`), `guard.yaml` |
 | `samples/synthetic/` | Mẫu nhỏ commit được, kèm phản hồi ghi sẵn cho demo |
 
 `samples/real/` chỉ giữ cục bộ (đã `.gitignore`): repo này công khai, không đưa dữ liệu nội bộ lên.
@@ -124,5 +118,7 @@ Chạy không cần DB: `cd backend && uv run kb run ../samples/synthetic/intake
 
 - Chưa gọi Claude thật trong CI hay trong lần phát triển này (cần khóa API): mọi số liệu recall/báo động giả của guard LLM là **chưa đo** cho đến khi chạy `kb eval` với model thật.
 - Docker image và `docker compose up` chưa chạy được trong môi trường phát triển (không có Docker daemon); cấu hình đã qua `docker compose config`.
-- Đăng nhập GitHub OAuth, kiểm tra kết nối và thẩm định model từ giao diện mới được test bằng server giả, chưa thử với GitHub hay model thật. Chế độ `dev` chỉ để thử trên máy của bạn. Xem mục Production trong [docs/ops.md](docs/ops.md).
+- Mở MR và merge mới được test với GitLab và GitHub giả, chưa thử với máy chủ thật.
+- Web chưa chuẩn hóa được tài liệu thật cho tới khi có cách chạy bằng agent của từng người.
+- File ảnh và PDF scan tải lên web chưa đọc được, vì cần AI.
 - Đọc OCR/ảnh tiếng Việt chưa đo; ghi âm để giai đoạn 2.

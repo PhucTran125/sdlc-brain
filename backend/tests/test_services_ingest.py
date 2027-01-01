@@ -2,13 +2,13 @@ import pytest
 from sqlalchemy import select
 
 from sdlc_brain.core.segment import segment_text
-from sdlc_brain.db.cache import PgCache
 from sdlc_brain.db.models import AuditEvent, Project, RawItem, RawSegment
 from sdlc_brain.ingest import UploadRejected
-from sdlc_brain.llm import Request, Response, Usage
+from sdlc_brain.llm import Request, Usage
 from sdlc_brain.llm.budget import BudgetExceeded, Meter, MeteredProvider, cost_of
 from sdlc_brain.llm.fake import FakeProvider
 from sdlc_brain.llm.profile import Pricing, Profile
+from sdlc_brain.services.accounts import dev_account
 from sdlc_brain.services.ingest import ingest_raw, load_segments, reassign_ids
 from sdlc_brain.store import LocalRawStore
 
@@ -33,7 +33,13 @@ def store(tmp_path):
 
 def upload(db, store, project, name, data):
     return ingest_raw(
-        db, store, project_id=project.id, name=name, data=data, user="ba1", max_bytes=LIMIT
+        db,
+        store,
+        project_id=project.id,
+        name=name,
+        data=data,
+        user=dev_account(db, "ba1"),
+        max_bytes=LIMIT,
     )
 
 
@@ -91,15 +97,6 @@ def test_reassign_ids_keeps_text_and_order():
     moved = reassign_ids(segs, 40)
     assert [s.id for s in moved][:2] == ["S-0040", "S-0041"]
     assert [s.text for s in moved] == [s.text for s in segs]
-
-
-def test_pg_cache_roundtrip_and_idempotent_put(engine):
-    cache = PgCache(engine)
-    response = Response(text="{}", usage=Usage(input_tokens=3, output_tokens=2), model="m")
-    assert cache.get("k-cache-test") is None
-    cache.put("k-cache-test", response)
-    cache.put("k-cache-test", response.model_copy(update={"text": "[]"}))
-    assert cache.get("k-cache-test").text == "{}"
 
 
 PRICING = Pricing(input_per_mtok=3.0, output_per_mtok=15.0)

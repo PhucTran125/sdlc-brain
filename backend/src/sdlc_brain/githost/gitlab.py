@@ -6,11 +6,40 @@ from urllib.parse import quote
 
 import httpx
 
-from .base import Commit, GitHostError, Review, ReviewState, check_paths
+from .base import (
+    APPROVAL,
+    CHECKING,
+    CONFLICT,
+    DRAFT,
+    MOVED,
+    WRITE_SECONDS,
+    Base,
+    Commit,
+    GitHostError,
+    Review,
+    ReviewState,
+    check_paths,
+)
 from .http import Api
 
 STATES: dict[str, ReviewState] = {"opened": "open", "merged": "merged", "closed": "closed"}
 PAGE = 100
+PIPELINE = "Pipeline của MR chưa đạt hoặc đang chạy"
+BLOCKED = {
+    "conflict": CONFLICT,
+    "need_rebase": CONFLICT,
+    "not_approved": APPROVAL,
+    "requested_changes": APPROVAL,
+    "ci_must_pass": PIPELINE,
+    "ci_still_running": PIPELINE,
+    "checking": CHECKING,
+    "unchecked": CHECKING,
+    "preparing": CHECKING,
+    "approvals_syncing": CHECKING,
+    "draft_status": DRAFT,
+    "discussions_not_resolved": "MR còn thảo luận chưa đóng trên Git",
+    "not_open": "MR không còn mở trên Git",
+}
 
 
 class GitLabHost:
@@ -32,7 +61,7 @@ class GitLabHost:
         )
         return str(data["commit"]["id"])
 
-    def list_files(self, prefix: str) -> list[str]:
+    def _tree(self, prefix: str, ref: str) -> list[str]:
         found: list[str] = []
         page = 1
         while True:
@@ -42,7 +71,7 @@ class GitLabHost:
                 params={
                     "path": prefix.rstrip("/"),
                     "recursive": "true",
-                    "ref": self.base_branch,
+                    "ref": ref,
                     "per_page": PAGE,
                     "page": page,
                 },
@@ -52,33 +81,42 @@ class GitLabHost:
                 return found
             page += 1
 
-    def create_branch(self, name: str) -> str:
-        sha = self._base_sha()
-        self.api.call(
-            "POST",
-            f"{self.root}/repository/branches",
-            params={"branch": name, "ref": self.base_branch},
-        )
-        return sha
+    def _files_at(self, prefix: str, sha: str) -> list[str]:
+        try:
+            return self._tree(prefix, sha)
+        except GitHostError as exc:
+            if exc.status == 404:
+                return []
+            raise
 
-    def commit_files(self, branch: str, files: dict[str, str], message: str) -> Commit:
+    def list_files(self, prefix: str) -> list[str]:
+        return self._files_at(prefix, self._base_sha())
+
+    def snapshot(self) -> Base:
+        sha = self._base_sha()
+        return Base(sha=sha, paths=self._files_at("kb", sha))
+
+    def propose(self, branch: str, base_sha: str, files: dict[str, str], message: str) -> Commit:
         check_paths(files)
-        base = self._base_sha()
-        existing = set(self.list_files("kb"))
         actions = [
-            {
-                "action": "update" if path in existing else "create",
-                "file_path": path,
-                "content": content,
-            }
+            {"action": "create", "file_path": path, "content": content}
             for path, content in sorted(files.items())
         ]
-        data = self.api.call(
+        data = self.api.request(
             "POST",
             f"{self.root}/repository/commits",
-            json={"branch": branch, "commit_message": message, "actions": actions},
-        )
-        return Commit(sha=str(data["id"]), base_sha=base)
+            attempts=1,
+            timeout=WRITE_SECONDS,
+            json={
+                "branch": branch,
+                "start_sha": base_sha,
+                "commit_message": message,
+                "actions": actions,
+            },
+        ).json()
+        if data.get("parent_ids") != [base_sha]:
+            raise GitHostError(MOVED, plain=True)
+        return Commit(sha=str(data["id"]), base_sha=base_sha)
 
     def open_review(self, branch: str, title: str, description: str, labels: list[str]) -> Review:
         data = self.api.call(
@@ -101,3 +139,24 @@ class GitLabHost:
         if state is None:
             raise GitHostError(f"trạng thái MR lạ: {data['state']}")
         return Review(number=number, url=str(data["web_url"]), state=state)
+
+    def close_review(self, number: int) -> None:
+        self.api.call("PUT", f"{self.root}/merge_requests/{number}", json={"state_event": "close"})
+
+    def merge_review(self, number: int, sha: str) -> str:
+        data = self.api.request(
+            "PUT",
+            f"{self.root}/merge_requests/{number}/merge",
+            attempts=1,
+            json={"sha": sha, "should_remove_source_branch": True},
+        ).json()
+        if data.get("state") != "merged":
+            raise GitHostError("GitLab chưa xác nhận đã merge")
+        return str(data.get("merge_commit_sha") or sha)
+
+    def why_blocked(self, number: int) -> str | None:
+        data = self.api.call("GET", f"{self.root}/merge_requests/{number}")
+        return BLOCKED.get(str(data.get("detailed_merge_status")))
+
+    def token_alive(self) -> bool:
+        return self.api.alive("/api/v4/user")

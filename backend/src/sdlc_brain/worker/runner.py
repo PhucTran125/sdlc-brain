@@ -15,11 +15,15 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..db import queue
 from ..db.models import Job, Project, Submission
+from ..githost import GitHostError
 from ..guard import GuardConfig, load_guard_config
-from ..services.mr import HostFactory, default_hosts, open_merge_request
+from ..services.access import Permission, permissions_of
+from ..services.accounts import active_account
+from ..services.git_access import HostFactory, default_hosts
+from ..services.git_errors import explain
+from ..services.mr import MergeRequestError, open_merge_request, opening_failed
 from ..services.process import abandon_submission, process_submission, repair_submission
 from ..services.providers import ProviderFactory
-from ..services.qualify import run_qualification
 from ..settings import Settings
 from ..telemetry import span
 
@@ -61,6 +65,11 @@ def heartbeat(
 
 
 def _abandon(session: Session, job: Job, reason: str) -> None:
+    if job.kind == "mr":
+        sub_id = int(job.payload["submission_id"])
+        opening_failed(
+            session, sub_id, f"Chưa mở được MR, bấm lại để thử lần nữa ({reason}, job #{job.id})"
+        )
     if job.kind in SUBMISSION_JOBS:
         abandon_submission(
             session,
@@ -82,24 +91,34 @@ def handlers(
     settings: Settings, factory: ProviderFactory, cfg: GuardConfig, hosts: HostFactory
 ) -> dict[str, Handler]:
     def process(session: Session, job: Job) -> None:
-        process_submission(
-            session, int(job.payload["submission_id"]), settings, factory, cfg, hosts
-        )
+        sub_id, account_id = int(job.payload["submission_id"]), job.payload.get("account_id")
+        process_submission(session, sub_id, settings, factory, cfg, hosts, account_id)
 
     def repair(session: Session, job: Job) -> None:
-        repair_submission(session, int(job.payload["submission_id"]), settings, factory, cfg, hosts)
+        sub_id, account_id = int(job.payload["submission_id"]), job.payload.get("account_id")
+        repair_submission(session, sub_id, settings, factory, cfg, hosts, account_id)
 
     def open_mr(session: Session, job: Job) -> None:
-        sub = session.get(Submission, int(job.payload["submission_id"]))
+        sub_id = int(job.payload["submission_id"])
+        account = active_account(session, job.payload.get("account_id"))
+        sub = session.get(Submission, sub_id)
         project = session.get(Project, sub.project_id) if sub else None
-        open_merge_request(
-            session, int(job.payload["submission_id"]), hosts(project) if project else None
-        )
+        if account is None or project is None:
+            opening_failed(session, sub_id, "Tài khoản của người bấm mở MR đã khóa")
+            return
+        allowed = permissions_of(session, account, project.id)
+        if settings.auth_mode != "dev" and Permission.PROPOSE not in allowed:
+            opening_failed(session, sub_id, "Người bấm mở MR không còn quyền đề xuất ở dự án này")
+            return
+        try:
+            open_merge_request(session, sub_id, hosts(session, project, account), account)
+        except (MergeRequestError, GitHostError) as exc:
+            log.warning("chưa mở được MR", exc_info=exc, extra={"submission_id": sub_id})
+            session.rollback()
+            reason = explain(exc, "mở MR") if isinstance(exc, GitHostError) else str(exc)
+            opening_failed(session, sub_id, f"Chưa mở được MR. {reason}")
 
-    def qualify(session: Session, job: Job) -> None:
-        run_qualification(session, settings, cfg)
-
-    return {"process": process, "repair": repair, "mr": open_mr, "qualify": qualify}
+    return {"process": process, "repair": repair, "mr": open_mr}
 
 
 def run_once(

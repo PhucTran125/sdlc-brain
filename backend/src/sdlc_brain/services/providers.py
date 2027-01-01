@@ -1,4 +1,4 @@
-"""Dựng provider theo cấu hình: bọc cache theo hash và đo ngân sách cho mỗi bài nộp."""
+"""Nguồn AI của máy chủ: chỉ có bản phát lại để demo, máy chủ không giữ khóa AI nào."""
 
 from __future__ import annotations
 
@@ -7,25 +7,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import Engine
-from sqlalchemy.orm import Session
-
-from ..db.cache import PgCache
 from ..extract.prompts import PROMPT_VERSION
 from ..guard.llm_layer import GUARD_PROMPT_VERSION
-from ..llm import (
-    CachedProvider,
-    FakeProvider,
-    LLMConfig,
-    LLMProvider,
-    Meter,
-    MeteredProvider,
-    build_provider,
-)
-from ..llm.profile import Role
+from ..llm import ConfigError, FakeProvider, LLMProvider, Meter, MeteredProvider
 from ..llm.replay import replay_provider
 from ..settings import Settings
-from .llm_settings import effective_config, require_ready
+
+NO_AI = "máy chủ không chạy AI; việc chuẩn hóa do agent của người dùng làm"
 
 
 @dataclass
@@ -52,26 +40,13 @@ def demo_factory(replay: str) -> ProviderFactory:
     return make
 
 
-def config_factory(settings: Settings, engine: Engine) -> ProviderFactory:
-    if settings.demo_replay:
-        return demo_factory(settings.demo_replay)
-    cache = PgCache(engine)
+def no_ai(meter: Meter) -> Providers:
+    raise ConfigError(NO_AI)
 
-    def wrap(config: LLMConfig, role: Role, meter: Meter, version: str) -> LLMProvider:
-        base = build_provider(config.profile_for(role), config)
-        return MeteredProvider(CachedProvider(base, cache, version), meter)
 
-    def make(meter: Meter) -> Providers:
-        with Session(engine) as session:
-            config, _ = effective_config(session, settings)
-        require_ready(config)
-        extractor = wrap(config, "extractor", meter, PROMPT_VERSION)
-        guard = (
-            wrap(config, "guard_llm", meter, GUARD_PROMPT_VERSION)
-            if "guard_llm" in config.roles
-            else None
-        )
-        vision = extractor if extractor.profile.capabilities.vision else None
-        return Providers(extractor, guard, vision)
+def server_factory(settings: Settings) -> ProviderFactory | None:
+    return demo_factory(settings.demo_replay) if settings.demo_replay else None
 
-    return make
+
+def worker_factory(settings: Settings) -> ProviderFactory:
+    return server_factory(settings) or no_ai

@@ -21,7 +21,7 @@ from ..pipeline import RunResult
 ITEMS = TypeAdapter(Item)
 
 
-def _save_item(session: Session, sub_id: int, round_no: int, item: Item, text: str) -> None:
+def save_item(session: Session, sub_id: int, round_no: int, item: Item, text: str) -> None:
     data, body = parse_frontmatter(text)
     row = db.DraftItem(
         submission_id=sub_id,
@@ -142,7 +142,7 @@ def persist_round(
     by_id = {s.id: s for s in segments}
     for item in result.items:
         if item.id:
-            _save_item(session, sub.id, result.round_no, item, render_item(item, by_id))
+            save_item(session, sub.id, result.round_no, item, render_item(item, by_id))
     for finding in result.findings:
         _save_finding(session, sub.id, result.round_no, finding)
     _sync_questions(session, sub.id, result.items)

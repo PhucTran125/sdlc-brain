@@ -10,7 +10,7 @@ import uvicorn
 
 from .db.session import get_engine
 from .logging_setup import configure_logging
-from .services.providers import config_factory
+from .services.providers import worker_factory
 from .settings import get_settings
 from .telemetry import configure_tracing
 from .worker import run_forever
@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     flag = {"stop": False}
     signal.signal(signal.SIGTERM, lambda *_: flag.update(stop=True))
     signal.signal(signal.SIGINT, lambda *_: flag.update(stop=True))
-    run_forever(engine, settings, config_factory(settings, engine), lambda: flag["stop"])
+    run_forever(engine, settings, worker_factory(settings), lambda: flag["stop"])
     return 0
 
 
