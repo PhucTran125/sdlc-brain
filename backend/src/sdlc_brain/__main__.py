@@ -15,6 +15,8 @@ from .settings import get_settings
 from .telemetry import configure_tracing
 from .worker import run_forever
 
+KEEP_ALIVE_SECONDS = 75
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sdlc_brain")
@@ -25,7 +27,13 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     configure_logging(settings.log_level)
     if args.role == "api":
-        uvicorn.run("sdlc_brain.api.app:create_app", factory=True, host=args.host, port=args.port)
+        uvicorn.run(
+            "sdlc_brain.api.app:create_app",
+            factory=True,
+            host=args.host,
+            port=args.port,
+            timeout_keep_alive=KEEP_ALIVE_SECONDS,
+        )
         return 0
     configure_tracing(settings.otlp_endpoint)
     engine = get_engine(settings.database_url)
