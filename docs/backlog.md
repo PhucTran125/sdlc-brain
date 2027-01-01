@@ -1,22 +1,23 @@
 # Kế hoạch triển khai SDLC Brain
 
-* Cập nhật: 2026-12-31
+* Cập nhật: 2027-01-02
 * Trạng thái: đã chốt hướng và thứ tự giai đoạn (phân quyền đầy đủ ở giai đoạn 2, trước dev và tester). Mốc ngày còn là đề xuất. Giai đoạn 0 đã xong ngày 2026-12-31, đạt
-* Đối chiếu với code ở `develop`, commit `7fa89fd`
+* Đối chiếu với code ở `develop`, commit `7c430c9`
+* Tài khoản, phân quyền theo dự án và merge trong ứng dụng đã xong trước lịch, xem ADR-0019 và ADR-0020. Phần lớn việc còn lại của giai đoạn 1 là chạy bằng agent
 
 ## Các giai đoạn
 
 Mỗi giai đoạn là một gói dùng được ngay, ứng với một bước trong quy trình phát triển phần mềm. Xong và dùng thử đạt thì mới sang giai đoạn sau.
 
-| Giai đoạn | Bước trong quy trình | Ai dùng | Số việc |
+| Giai đoạn | Bước trong quy trình | Ai dùng | Đã xong |
 |---|---|---|---:|
-| [0. Thử hướng đi](#giai-đoạn-0-thử-hướng-đi) | Chuẩn bị | Người làm | 1 |
-| [1. Kho tri thức](#giai-đoạn-1-kho-tri-thức) | Phân tích yêu cầu | BA, Tech lead, Dev leader | 44 |
-| [2. Tài khoản và phân quyền đầy đủ](#giai-đoạn-2-tài-khoản-và-phân-quyền-đầy-đủ) | Nền cho mọi bước sau | Quản trị, mọi người | 9 |
-| [3. Thiết kế](#giai-đoạn-3-thiết-kế) | Thiết kế | Tech lead | 4 |
-| [4. Lập trình](#giai-đoạn-4-lập-trình) | Lập trình | Dev, Dev leader | 4 |
-| [5. Kiểm thử](#giai-đoạn-5-kiểm-thử) | Kiểm thử | Tester | 5 |
-| [6. Quản lý và mở rộng](#giai-đoạn-6-quản-lý-và-mở-rộng) | Vận hành, theo dõi | PM, mọi người | 10 |
+| [0. Thử hướng đi](#giai-đoạn-0-thử-hướng-đi) | Chuẩn bị | Người làm | 1 / 1 |
+| [1. Kho tri thức](#giai-đoạn-1-kho-tri-thức) | Phân tích yêu cầu | BA, Tech lead, Dev leader | 14 / 44 |
+| [2. Tài khoản và phân quyền đầy đủ](#giai-đoạn-2-tài-khoản-và-phân-quyền-đầy-đủ) | Nền cho mọi bước sau | Quản trị, mọi người | 5 / 9 |
+| [3. Thiết kế](#giai-đoạn-3-thiết-kế) | Thiết kế | Tech lead | 0 / 4 |
+| [4. Lập trình](#giai-đoạn-4-lập-trình) | Lập trình | Dev, Dev leader | 0 / 4 |
+| [5. Kiểm thử](#giai-đoạn-5-kiểm-thử) | Kiểm thử | Tester | 0 / 5 |
+| [6. Quản lý và mở rộng](#giai-đoạn-6-quản-lý-và-mở-rộng) | Vận hành, theo dõi | PM, mọi người | 0 / 10 |
 
 ### Timeline đề xuất
 
@@ -54,8 +55,7 @@ gantt
 
 **Vì sao chia như vậy:**
 
-- **Đăng nhập có hai phần.** Giai đoạn 1 chỉ làm đủ để biết ai là ai và ai được duyệt. Phân quyền theo dự án để giai đoạn 2.
-- **Trong lúc chạy giai đoạn 1, ai có tài khoản cũng thấy mọi dự án.** Vì vậy chỉ dùng với một nhóm nhỏ và không đưa dự án nhạy cảm vào.
+- **Tài khoản và phân quyền theo dự án đã làm xong cùng lúc,** nên giai đoạn 1 không còn giới hạn ở nhóm nhỏ vì lý do quyền.
 - **Đọc lại kho nằm ngay ở giai đoạn 1,** vì thiết kế, lập trình và kiểm thử đều đọc từ kho.
 - **Khóa API để cuối.** Người dùng chủ yếu dùng gói thuê bao. Từ giai đoạn 1, đường khóa API trên máy chủ tắt cho tới khi mỗi người có cấu hình riêng.
 
@@ -78,13 +78,10 @@ gantt
 
 | | Hôm nay | Cần thành |
 |---|---|---|
-| Đăng nhập | GitHub OAuth | Mã nhân viên và mật khẩu |
-| Người dùng | Tên GitHub khai trong `KB_ADMINS`, `KB_ALLOWED_USERS` | Tài khoản lưu trong ứng dụng |
-| Quyền | Hai mức, ai vào được cũng thấy mọi dự án | Vai trò theo từng dự án |
-| Cấu hình AI | Một bộ chung, chỉ quản trị sửa được | Mỗi người một bộ riêng, không có bộ chung |
-| Nơi AI chạy | Máy chủ gọi AI bằng khóa API | Agent của người dùng làm việc rồi gửi kết quả về; khóa API là cách phụ |
-| Duyệt và merge | Làm trên Git, ứng dụng không biết ai được phép | BA, Tech lead, Dev leader, làm ngay trong ứng dụng |
-| Kho Git | Repo riêng từng dự án, nhưng token, địa chỉ máy chủ và nhánh gốc dùng chung | Mỗi dự án có đủ cấu hình riêng |
+| Đăng nhập, người dùng, quyền | Đã xong | |
+| Mở MR và merge | Trong ứng dụng, bằng token của từng người | Thêm nút trả lại kèm lý do, thử với GitLab thật |
+| Nơi AI chạy | Web không gọi AI, chỉ có chế độ demo. Bản thử `kb agent-mcp` chạy trên máy, lưu trong bộ nhớ | Agent của người dùng nhận việc từ máy chủ, đúng lô và đúng quyền |
+| Đọc lại kho | Chỉ đọc tên file | Tra cứu và đọc nội dung |
 
 ## Giai đoạn 0: Thử hướng đi
 
@@ -92,7 +89,7 @@ gantt
 
 **Xong giai đoạn khi:** Kết quả đo trên tài liệu mẫu đủ tốt để đi tiếp. Không đạt thì dừng, xem lại cách chạy AI trước khi làm giai đoạn 1.
 
-**Kết quả:** đạt trên tài liệu mẫu ngắn, chưa thử tài liệu dài. Xem [thu-nghiem-agent-mcp.md](thu-nghiem-agent-mcp.md).
+**Kết quả:** đạt trên tài liệu mẫu và một bộ tài liệu thật. Xem [thu-nghiem-agent-mcp.md](thu-nghiem-agent-mcp.md).
 
 - [x] **D1. Thử nhanh trước khi làm thật.** Một máy chủ MCP nhỏ, một agent, chạy trọn `samples/synthetic/intake.md`.
   - Xong khi: biết agent có trả đúng khuôn không, mất bao lâu, tốn bao nhiêu hạn mức. Kết quả kém thì xem lại hướng này trước khi làm tiếp.
@@ -105,20 +102,22 @@ gantt
 
 ### Bước 1.1. Nền tối thiểu
 
-- [ ] **A1. Tài khoản bằng mã nhân viên.** Giữ nguyên số 0 ở đầu, bỏ khoảng trắng thừa, không phân biệt hoa thường khi so trùng. Mật khẩu chỉ lưu dạng băm.
+- [x] **A1. Tài khoản bằng mã nhân viên.** Giữ nguyên số 0 ở đầu, bỏ khoảng trắng thừa, không phân biệt hoa thường khi so trùng. Mật khẩu chỉ lưu dạng băm.
   - Xong khi: `00123` và `123` là hai tài khoản khác nhau; `nv01` và `NV01` là một.
-- [ ] **A2. Quản trị tạo tài khoản** với mật khẩu ban đầu ngẫu nhiên, chỉ hiện một lần. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.
-- [ ] **A3. Màn đăng nhập, đổi mật khẩu, quản trị đặt lại mật khẩu.** Giới hạn số lần thử theo cả tài khoản lẫn địa chỉ IP. Báo lỗi giống nhau dù sai mã hay sai mật khẩu.
-- [ ] **A4. Tạo quản trị đầu tiên khi cài đặt,** bằng một lệnh trên máy chủ, không có mật khẩu mặc định.
-- [ ] **A5. Khóa tài khoản.** Khóa hoặc đổi mật khẩu thì các phiên đang mở mất hiệu lực ngay.
-- [ ] **A6. Gỡ đăng nhập GitHub OAuth,** `KB_ADMINS` và `KB_ALLOWED_USERS`. Giữ chế độ `dev` để thử trên máy.
-- [ ] **A11. Quyền duyệt tạm.** Quản trị đánh dấu ai là BA, Tech lead hoặc Dev leader ngay trên tài khoản, áp dụng cho toàn hệ thống. Giai đoạn 2 thay bằng vai trò theo dự án.
+- [x] **A2. Quản trị tạo tài khoản** với mật khẩu ban đầu ngẫu nhiên, chỉ hiện một lần. Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.
+- [x] **A3. Màn đăng nhập, đổi mật khẩu, quản trị đặt lại mật khẩu.** Giới hạn số lần thử theo cả tài khoản lẫn địa chỉ IP. Báo lỗi giống nhau dù sai mã hay sai mật khẩu.
+- [x] **A4. Tạo quản trị đầu tiên khi cài đặt,** bằng một lệnh trên máy chủ, không có mật khẩu mặc định.
+- [x] **A5. Khóa tài khoản.** Khóa hoặc đổi mật khẩu thì các phiên đang mở mất hiệu lực ngay.
+- [x] **A6. Gỡ đăng nhập GitHub OAuth,** `KB_ADMINS` và `KB_ALLOWED_USERS`. Giữ chế độ `dev` để thử trên máy.
+- [x] **A11. Quyền duyệt tạm.** Không cần nữa: đã làm thẳng vai trò theo dự án (A7).
 - [ ] **K1. Đưa lên máy chủ có HTTPS.** Agent của người dùng phải kết nối được tới địa chỉ này. Sửa bản thiết kế deploy Oracle theo cách đăng nhập mới rồi mới làm.
 - [ ] **K2. Sao lưu và khôi phục chạy được thật.** Script khôi phục hiện dừng ở bước kiểm checksum. Cần bản sao lưu ngoài máy chủ.
 
 ### Bước 1.2. Chuẩn hóa tài liệu
 
-- [ ] **B2. Bỏ AI chung.** Không đọc `config/llm.yaml` hay khóa trong biến môi trường khi chạy ứng dụng. Bỏ ô nhập tên biến môi trường, nếu không người dùng có thể lấy bí mật của máy chủ. Chế độ demo và lệnh `kb` để thử trên máy vẫn giữ.
+- [x] **B2. Bỏ AI chung.** Không đọc `config/llm.yaml` hay khóa trong biến môi trường khi chạy ứng dụng. Bỏ ô nhập tên biến môi trường, nếu không người dùng có thể lấy bí mật của máy chủ. Chế độ demo và lệnh `kb` để thử trên máy vẫn giữ.
+> **Làm tiếp từ đây.** AI chung đã gỡ nên web hiện chỉ chuẩn hóa được ở chế độ demo, cho tới khi D2 đến D5 xong.
+
 - [ ] **D2. Máy chủ MCP và token cá nhân.** Mỗi người tự tạo, thu hồi được, có hạn dùng, quyền đúng bằng quyền của họ trong ứng dụng (từ giai đoạn 2 là vai trò theo từng dự án). Khóa tài khoản thì token mất hiệu lực.
 - [ ] **D3. Chia lô thành các phần việc chờ agent.** Worker hiện gọi AI rồi đứng chờ ngay trong một job. Cần dừng ở từng phần việc và chạy tiếp khi có kết quả.
 - [ ] **D4. Công cụ cho agent:** xem việc đang chờ, nhận một việc, gửi kết quả, xem lỗi cần sửa. Kết quả sai khuôn hoặc trích dẫn không có thật thì bị trả lại kèm lý do.
@@ -157,15 +156,15 @@ gantt
 
 ### Bước 1.4. Duyệt vào kho
 
-- [ ] **C1. Cấu hình kho đầy đủ theo dự án:** loại (GitHub hoặc GitLab), địa chỉ máy chủ, repo, nhánh gốc và token. Token được mã hóa và không bao giờ hiện lại.
+- [x] **C1. Cấu hình kho theo dự án:** quản trị hệ thống khai máy chủ Git, quản trị dự án chọn repo và nhánh gốc. Token là của từng người, được mã hóa và không bao giờ hiện lại.
   - Xong khi: hai dự án dùng hai repo ở hai máy chủ khác nhau cùng lúc.
-- [ ] **C2. Chặn hai dự án trỏ chung một repo.** So sau khi chuẩn hóa địa chỉ, vì `Nhom/KB` và `nhom/kb.git` là một.
-- [ ] **C3. Nút thử kết nối:** repo có tồn tại, nhánh gốc có commit, token đủ quyền ghi và mở MR.
-- [ ] **C5. Duyệt và merge ngay trong ứng dụng.** Hiện ứng dụng chỉ mở được MR, chưa có lệnh merge. Cần màn xem thay đổi, nút duyệt, nút trả lại kèm lý do.
-  - Xong khi: BA, Tech lead, Dev leader merge được (giai đoạn 1 dùng cờ ở A11); vai trò khác không thấy nút và API trả 403.
+- [x] **C2. Chặn hai dự án trỏ chung một repo.** So sau khi chuẩn hóa địa chỉ, vì `Nhom/KB` và `nhom/kb.git` là một.
+- [ ] **C3. Nút thử kết nối:** repo có tồn tại, nhánh gốc có commit, token đủ quyền ghi và mở MR. Đã kiểm token khi lưu; còn thiếu kiểm repo, nhánh gốc và quyền ghi.
+- [ ] **C5. Duyệt và merge ngay trong ứng dụng.** Đã mở MR, merge và rút đề xuất được. Còn thiếu nút trả lại kèm lý do. Chưa thử với GitLab thật.
+  - Xong khi: người duyệt trả lại được kèm lý do, và một tài liệu thật đi trọn tới merge trên GitLab của công ty.
 - [ ] **C6. Khóa đường merge thẳng trên Git.** Git không biết vai trò trong ứng dụng, nên ai có quyền ghi vào repo vẫn merge được. Bảo vệ nhánh gốc để chỉ token của ứng dụng merge được, và nút "Thử kết nối" cảnh báo nếu nhánh chưa được bảo vệ.
-- [ ] **C7. Ghi người đề xuất và người duyệt vào MR.** Token là của dự án nên Git không biết ai trong ứng dụng đã bấm.
-- [ ] **C8. Báo lỗi khi mở MR thất bại.** Hiện giao diện không báo gì.
+- [x] **C7. Người đề xuất và người duyệt đúng tên trên Git,** vì MR được mở và merge bằng token của chính họ.
+- [x] **C8. Báo lỗi khi mở MR thất bại.** Hiện giao diện không báo gì.
 - [ ] **C9. Tự cập nhật khi MR đổi trạng thái trên Git.** Hiện phải bấm "Cập nhật trạng thái". Merge thẳng trên Git thì đánh dấu là chưa duyệt trong ứng dụng.
 
 ### Bước 1.5. Đọc lại kho
@@ -180,13 +179,13 @@ gantt
 
 **Xong giai đoạn khi:** Người ngoài dự án không thấy gì của dự án đó, kể cả khi đoán đúng địa chỉ. Quản trị làm mọi việc trên giao diện.
 
-- [ ] **A7. Thành viên và vai trò theo dự án.** Một người có thể có nhiều vai trò, khác nhau ở mỗi dự án. Tài khoản mới chưa thấy dự án nào cho tới khi được thêm vào. Bảng quyền trong bản mô phỏng là điểm xuất phát: 8 vai trò có sẵn, thêm **Dev leader**.
-- [ ] **A8. Kiểm quyền ở mọi API.** Trong 34 API, 29 cái đòi đăng nhập nhưng không kiểm quyền theo dự án.
+- [x] **A7. Thành viên và vai trò theo dự án.** Một người có thể có nhiều vai trò, khác nhau ở mỗi dự án. Tài khoản mới chưa thấy dự án nào cho tới khi được thêm vào. Bảng quyền trong bản mô phỏng là điểm xuất phát: 8 vai trò có sẵn, thêm **Dev leader**.
+- [x] **A8. Kiểm quyền ở mọi API.** Trong 34 API, 29 cái đòi đăng nhập nhưng không kiểm quyền theo dự án.
   - Xong khi: người ngoài dự án nhận 404 ở mọi API của dự án, lô, tài liệu và luồng tiến độ; có test quét toàn bộ danh sách API để không sót.
-- [ ] **A9. Màn quản lý** tài khoản (quản trị hệ thống) và thành viên dự án (quản trị dự án).
-- [ ] **A10. Chuyển dữ liệu cũ.** `created_by`, `uploaded_by` và nhật ký đang lưu tên dạng chữ, cần nối về tài khoản mới.
+- [x] **A9. Màn quản lý** tài khoản (quản trị hệ thống) và thành viên dự án (quản trị dự án).
+- [x] **A10. Chuyển dữ liệu cũ.** `created_by`, `uploaded_by` và nhật ký đang lưu tên dạng chữ, cần nối về tài khoản mới.
 - [ ] **B8. Cho "chỉ dùng AI nội bộ" của dự án có tác dụng.** Đang lưu mà không nơi nào đọc. Khóa API gửi dữ liệu ra ngoài thì không được chạy ở dự án này. Với agent của người dùng, máy chủ không biết model chạy ở đâu nên mặc định tắt "Chạy bằng agent của tôi" ở dự án này.
-- [ ] **C4. Chỉ quản trị dự án sửa cấu hình kho.** Hiện ai đăng nhập cũng sửa được.
+- [x] **C4. Chỉ quản trị dự án sửa cấu hình kho.** Hiện ai đăng nhập cũng sửa được.
 - [ ] **F4. Khung giao diện mới và "Việc của tôi".** Mỗi vai trò mở ra thấy việc đang chờ mình.
 - [ ] **E9. Góp ý skill và rule.** Nút "Góp ý" ở chỗ người dùng gặp vấn đề (kết quả bị trả lại, cảnh báo sai), tự kèm mã lô, tên rule và phiên bản. Quản trị thấy danh sách, trả lời chấp nhận hoặc từ chối kèm lý do.
 - [ ] **E10. Quản trị sửa và phát hành.** Bản nháp, chạy thử trên bộ mẫu chuẩn (E7), so với bản đang dùng, rồi mới phát hành. Xem được lịch sử và quay lại bản cũ. Lô đang chạy dở giữ nguyên phiên bản lúc bắt đầu.
@@ -332,8 +331,6 @@ Vì sao không gom về một chuẩn: Anthropic có lớp tương thích OpenAI
 
 ## Tài liệu phải sửa theo
 
-- ADR mới thay ADR-0016 (đăng nhập GitHub) và một phần ADR-0014, ADR-0015 (cấu hình AI chung).
-- `docs/ops.md`, `docs/security.md`, `docs/data-model.md`, `README.md`.
 - Bản thiết kế deploy Oracle đang dựa vào GitHub OAuth và `KB_ADMINS`, cần sửa trước khi duyệt.
 
 ## Nguồn đã tra cho phần AI
